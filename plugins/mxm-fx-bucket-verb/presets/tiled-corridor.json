@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "plugin": "dk.mxm.mxm-fx-bucket-verb",
+  "name": "Tiled corridor",
+  "category": "fx",
+  "_comment": "`v` is the value and is authoritative. `text` is this plugin's own formatting of it, kept so the file can be read, and is never loaded.",
+  "params": {
+    "a_level": {
+      "v": 0.8821553,
+      "text": "0.0 dB"
+    },
+    "a_pan": {
+      "v": 0.0,
+      "text": "L100"
+    },
+    "a_tap1": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "a_tap2": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "a_tap3": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "a_tap4": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "a_tap5": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "a_tap6": {
+      "v": 1.0,
+      "text": "100 %"
+    },
+    "b_level": {
+      "v": 0.8821553,
+      "text": "0.0 dB"
+    },
+    "b_pan": {
+      "v": 1.0,
+      "text": "R100"
+    },
+    "b_tap1": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "b_tap2": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "b_tap3": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "b_tap4": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "b_tap5": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "b_tap6": {
+      "v": 1.0,
+      "text": "100 %"
+    },
+    "bias": {
+      "v": 0.5,
+      "text": "Trimmed"
+    },
+    "chip": {
+      "v": 1.0,
+      "text": "4096"
+    },
+    "couple": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "decay": {
+      "v": 0.38054237,
+      "text": "0.90 s"
+    },
+    "drive": {
+      "v": 0.4256912,
+      "text": "0.0 dB"
+    },
+    "filter": {
+      "v": 0.0,
+      "text": "Tracking"
+    },
+    "mix": {
+      "v": 0.25,
+      "text": "25 %"
+    },
+    "rate": {
+      "v": 0.46693265,
+      "text": "0.500 Hz"
+    },
+    "rate_sync": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "ratio": {
+      "v": 0.6477269,
+      "text": "φ"
+    },
+    "sign": {
+      "v": 0.0,
+      "text": "Minus"
+    },
+    "size": {
+      "v": 0.2747815,
+      "text": "10 ms"
+    },
+    "size_sync": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "spread": {
+      "v": 0.5,
+      "text": "100 %"
+    },
+    "tone": {
+      "v": 0.625,
+      "text": "25 %"
+    },
+    "wobble": {
+      "v": 0.0,
+      "text": "0 %"
+    }
+  },
+  "state": null
+}

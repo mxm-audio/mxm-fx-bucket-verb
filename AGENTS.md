@@ -127,8 +127,8 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
 
 - **Where it stands** (2026-11-25): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
   its verification in `tests/verification.rs`), P4 built (the CLAP and VST3 shell, its host tests
-  through MXM Player), P5 built (the editor: four cards and the room display). The twenty-four
-  factory presets are P6's.
+  through MXM Player), P5 built (the editor: four cards and the room display), P6's twenty-four
+  factory presets drafted for the owner's ear.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The kit
   and MXM Player from their `main`, nice-plug, egui-baseview and nice-plug-egui from their MXM
   forks (`[patch.crates-io]`). The two lines are **mxm-bucket-delay's device, as it is**

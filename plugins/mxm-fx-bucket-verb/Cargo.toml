@@ -41,3 +41,7 @@ mxm-plugin-test.workspace = true
 # bundle.
 egui_kittest = { version = "=0.36.1", features = ["wgpu"] }
 image = { version = "=0.25.9", default-features = false, features = ["png"] }
+# The preset renders share the DSP crate's example support (its stimuli and WAV writer), which
+# reaches the delay's test-only noiseless twin (`Bbd::silence_noise`); resolver 3 keeps this feature
+# out of every shipped build, as it does for the DSP crate.
+mxm-bucket-delay-dsp = { workspace = true, features = ["test-hooks"] }

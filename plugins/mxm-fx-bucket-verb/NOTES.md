@@ -30,15 +30,19 @@ rate activation published (`Telemetry::sample_rate`), because `Room::readings` h
 the last sample the room ran and so holds still while it is Idle or Off, which is when somebody is
 looking at the panel rather than playing.
 
-## The empty factory bank
+## The factory bank
 
-The brief's twenty-four presets are P6's, chosen by ear. The kit already handles a plugin with no
-factory set, so nothing is stubbed: with no `presets/` folder, `cargo xtask bundle` checks, stages and
-installs none (mxm-xtask's `presets`), `mxm_preset::read_factory_dir` reads a missing folder as
-empty, and nice-plug's preset provider declares no factory location for a folder that is not there.
-`CLAP_PRESETS` and `preset_loader` are in place, so a user's own presets load through a host and
-P6 only adds the folder and its `order.txt`. clap-validator's three preset-discovery tests pass with
-it so.
+The table is the source, as mxm-bucket-delay's is: a stored value is normalised against log ranges
+and enums, so a typed number can look right and be wrong, and the table says what each patch is in
+the panel's words instead. The renders run every preset through the plugin as a host loads it, on P1's
+four sounds, and share the DSP crate's example support (its stimuli and WAV writer); that support
+reaches the delay's noiseless twin, so the plugin takes the delay's `test-hooks` through its
+`[dev-dependencies]`, which resolver 3 keeps out of the shipped build.
+
+**Dark repeats carries a faint line near 2.4 kHz** (2026-11-25, its first renders): the 1024 chip at
+200 ms is clocked at 2.56 kHz, and the image of the input mirrored about the clock (2.56 kHz less a
+snare's 175 Hz) is what the Fixed filter's 2 kHz walls leave at so slow a clock. It decays with the
+tail, about 40 dB under it, and is the chip's own sound at that setting, not a fault of the room.
 
 ## The host tests set Mix through a state
 

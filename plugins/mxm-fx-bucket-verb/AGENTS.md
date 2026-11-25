@@ -9,15 +9,16 @@ reported to the host, presets, the control map, the telemetry and the editor. Th
 every measured constant are [`crates/mxm-fx-bucket-verb-dsp`](../../crates/mxm-fx-bucket-verb-dsp/AGENTS.md);
 the parameters, Init, presets, display and control map are
 [`docs/briefs/mxm-fx-bucket-verb.md`](../../docs/briefs/mxm-fx-bucket-verb.md), the gating document.
-P4 of ops' `plans/plan-mxm-fx-bucket-verb.md` built the shell and P5 the editor; the factory presets
-are P6. The reasoning behind each contract is in [NOTES.md](NOTES.md).
+P4 of ops' `plans/plan-mxm-fx-bucket-verb.md` built the shell, P5 the editor and P6 the factory
+presets. The reasoning behind each contract is in [NOTES.md](NOTES.md).
 
 # Ownership
 
 Owns `src/` (`lib.rs`, `params.rs`, `preset.rs`, `telemetry.rs`, `editor.rs` and `editor/`:
 `sections.rs` the cards, `display.rs` the room, `binding.rs`), `tests/`
-(`dragging_every_control.rs`, `keyboard_stress.rs`), `host-tests/`, `control-map.json`, `Cargo.toml`
-and `README.md`. `presets/` arrives at P6.
+(`dragging_every_control.rs`, `keyboard_stress.rs`, `the_factory_bank.rs`), `host-tests/`, `control-map.json`, `Cargo.toml`
+`README.md`, `presets/` (generated) and `examples/` (`build_presets.rs`, the bank's source;
+`bucket_verb_preset_renders.rs`).
 
 # Local Contracts
 
@@ -78,9 +79,13 @@ activation (`Telemetry::sample_rate`), for the room display ([NOTES.md](NOTES.md
 ## Presets
 
 - Through `mxm-preset` (`impl mxm_preset::Instrument`), with `CLAP_PRESETS` and `preset_loader`.
-- **No factory set until P6, and no `presets/` folder**: the kit's own case for a plugin with none
-  ([NOTES.md](NOTES.md#the-empty-factory-bank)); `the_factory_bank_is_init_alone_until_p6` is what
-  P6 changes to the brief's twenty-four.
+- **The brief's twenty-four, Echoes, Corridors, Rooms, Rings and warble, six each**, after Init
+  (`the_factory_bank_is_init_and_the_briefs_twenty_four`).
+- **`examples/build_presets.rs` is the bank**: a table in the panel's words, each value through its
+  parameter's own parser; `presets/*.json` and `order.txt` are its output, and a hand edit there is
+  lost on the next run ([NOTES.md](NOTES.md#the-factory-bank)).
+- **No preset clips at −2 dBFS, none is inaudible** (`tests/the_factory_bank.rs`); the bank is
+  chosen by ear from `bucket_verb_preset_renders` and `tools/make_page.py`.
 
 ## The control map
 
@@ -123,6 +128,9 @@ MXM_PICTURES=<tag> cargo test -p mxm-fx-bucket-verb --lib tree_pictures -- --ign
 cargo xtask bundle mxm-fx-bucket-verb && clap-validator validate "$CARGO_TARGET_DIR/bundled/mxm-fx-bucket-verb.clap"
 cargo xtask bundle mxm-fx-bucket-verb --release && clap-validator validate "$CARGO_TARGET_DIR/bundled/mxm-fx-bucket-verb.clap"
 cargo xtask fetch && cargo test -p mxm-fx-bucket-verb-host-tests
+cargo run -p mxm-fx-bucket-verb --release --example build_presets        # the table -> presets/
+cargo run -p mxm-fx-bucket-verb --release --example bucket_verb_preset_renders -- tools/data/presets
+python3 tools/make_page.py tools/data/presets                            # the listening page and sheets
 ```
 
 The host tests run `mxm-mono-01` into this effect through MXM Player's own worker: the room is

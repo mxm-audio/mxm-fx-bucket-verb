@@ -17,8 +17,8 @@ individual delays, the room's early reflections.
 noisier and grainier. There is no room size apart from a clock.
 
 **Today it is the plugin and its panel**: four cards, Room, Lines, Chip and Movement, and the room
-drawn above them, both lines' echoes on one time scale at the delays in force. The factory presets
-come next.
+drawn above them, both lines' echoes on one time scale at the delays in force. Twenty-four factory
+presets in four groups of six: Echoes, Corridors, Rooms, and Rings and warble.
 
 ## The controls
 

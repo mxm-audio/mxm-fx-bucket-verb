@@ -2442,6 +2442,7 @@ dependencies = [
  "egui",
  "egui_kittest",
  "image",
+ "mxm-bucket-delay-dsp",
  "mxm-editor",
  "mxm-fx-bucket-verb-dsp",
  "mxm-params",

@@ -13,8 +13,8 @@ machine only lives in its own `AGENTS.md` below.
 
 # Ownership
 
-- Owns each `plugins/<plugin>/`: `Cargo.toml`, `README.md`, `control-map.json`, `presets/` (from
-  P6), `src/` and `host-tests/`. Not the DSP (`crates/<plugin>-dsp`) and not styling (mxm-kit's
+- Owns each `plugins/<plugin>/`: `Cargo.toml`, `README.md`, `control-map.json`, `presets/`,
+  `src/` and `host-tests/`. Not the DSP (`crates/<plugin>-dsp`) and not styling (mxm-kit's
   `mxm-ui`).
 - `host-tests/` is the plugin heard through MXM Player, a separate package so `cargo test -p
   <plugin>` (the fast tier) never builds the player. The slow tier: `cargo xtask bundle <plugin>
