@@ -44,7 +44,7 @@ def main():
                     "input. Mono here (the page sums line A and line B); the stereo files, A left and B right, are in "
                     "each setting's renders folder.")
     data["names"] = {s[0]: s[1] for s in settings}
-    data["legend"] = [["Recording", "The dry input, no reverb"]] + [[s[1], s[2] or "—"] for s in settings]
+    data["legend"] = [["Dry", "The dry input, no reverb"]] + [[s[1], s[2] or "—"] for s in settings]
     js.write_text(head + "const DATA = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
     index = out / "index.html"
     index.write_text(index.read_text(encoding="utf-8").replace('["take", "Recording"]', '["take", "Dry"]'), encoding="utf-8")
