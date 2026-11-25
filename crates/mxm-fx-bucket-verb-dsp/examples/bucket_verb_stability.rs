@@ -12,7 +12,7 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Noise, Return, Room, Shape, Sign, TAPS};
+use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Room, Shape, Sign, TAPS};
 use std::fmt::Write as _;
 use support::*;
 
@@ -92,15 +92,13 @@ fn cases() -> Vec<Case> {
     for chip in [Line::S1024, Line::S3328, Line::S4096] {
         for filter in [FilterMode::Tracking, FilterMode::Fixed] {
             for sign in [Sign::Minus, Sign::Plus] {
-                for ret in [Return::Tail, Return::Mix] {
-                    let id = format!("{}-{:?}-{:?}-{:?}", chip.stages(), filter, sign, ret);
-                    push(
-                        id,
-                        Shape { chip, filter, ..s0 },
-                        Controls { sign, ret, ..base },
-                        Auto::None,
-                    );
-                }
+                let id = format!("{}-{:?}-{:?}", chip.stages(), filter, sign);
+                push(
+                    id,
+                    Shape { chip, filter },
+                    Controls { sign, ..base },
+                    Auto::None,
+                );
             }
         }
     }
@@ -208,20 +206,6 @@ fn cases() -> Vec<Case> {
         Auto::Drive,
     ] {
         push(format!("auto-{auto:?}").to_lowercase(), s0, base, auto);
-    }
-    for chip in [Line::S1024, Line::S3328, Line::S4096] {
-        for ret in [Return::Tail, Return::Mix] {
-            push(
-                format!("compander-{}-{:?}", chip.stages(), ret),
-                Shape {
-                    chip,
-                    noise: Noise::Compander,
-                    ..s0
-                },
-                Controls { ret, ..base },
-                Auto::None,
-            );
-        }
     }
     out
 }

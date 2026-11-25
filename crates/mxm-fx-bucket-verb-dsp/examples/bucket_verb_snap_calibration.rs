@@ -13,7 +13,7 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Return, Shape, Sign, TAPS};
+use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Shape, Sign, TAPS};
 use std::fmt::Write as _;
 use support::*;
 
@@ -132,16 +132,6 @@ fn cases() -> Vec<Case> {
         s0,
         Controls {
             sign: Sign::Plus,
-            ..base
-        },
-        Auto::None,
-    );
-    push(
-        "return-mix",
-        s0,
-        Controls {
-            ret: Return::Mix,
-            taps: [LADDER, LADDER],
             ..base
         },
         Auto::None,

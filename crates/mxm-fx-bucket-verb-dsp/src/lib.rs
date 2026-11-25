@@ -27,6 +27,6 @@ pub mod room;
 pub mod tilt;
 
 pub use matrix::{Sign, matrix};
+pub use mxm_bucket_delay_dsp::Line;
 pub use mxm_bucket_delay_dsp::bbd::{FilterMode, TAPS};
-pub use mxm_bucket_delay_dsp::{Line, Return};
-pub use room::{Controls, LineReading, Noise, PHI, Room, Shape};
+pub use room::{Controls, LineReading, PHI, Room, Shape};

@@ -11,7 +11,7 @@
 mod support;
 
 use mxm_classic_verb_fit::{BandReading, DecayMethod, analyse_with_method};
-use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Noise, Return, Shape, Sign, TAPS};
+use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Shape, Sign, TAPS};
 use std::fmt::Write as _;
 use std::path::Path;
 use support::*;
@@ -153,21 +153,10 @@ fn settings() -> Vec<Setting> {
         set(
             "taps-ladder",
             "Taps open",
-            "all six taps of each line to the output, at the reference ladder (Return Tail)",
+            "all six taps of each line to the output, at the reference ladder",
             s0,
             Controls {
                 taps: [LADDER, LADDER],
-                ..init
-            },
-        ),
-        set(
-            "return-mix",
-            "Return Mix",
-            "taps open, and their mix feeds the room: denser",
-            s0,
-            Controls {
-                taps: [LADDER, LADDER],
-                ret: Return::Mix,
                 ..init
             },
         ),
@@ -187,16 +176,6 @@ fn settings() -> Vec<Setting> {
             "the chips' trimmer at its end: grit",
             s0,
             Controls { bias: 1.0, ..init },
-        ),
-        set(
-            "compander",
-            "Compander",
-            "the delay's compander on each line (noise answer 2)",
-            Shape {
-                noise: Noise::Compander,
-                ..s0
-            },
-            init,
         ),
         set(
             "wobble",

@@ -36,28 +36,29 @@ at Ratio φ and 48 kHz is about 16 ms, the MN3007's about 5 ms. The same filters
 mxm-bucket-delay's Tracking mode at its shortest delays; whether it matters there is that product's
 question.
 
-## Return Mix
+## The room is fed the last tap
 
-The `Bbd`'s mixer normalises by √Σb², which holds the level of uncorrelated taps; at low frequencies
-the six taps carry one signal and sum to Σb/√Σb² (√6 with all open), so the loop gain there went over
-one. Scaled back to the weighted average, the loop is stable, but the taps in the loop are a comb
-filter whose gain reaches g only where they line up, at the lowest frequencies: mids and highs decay
-in 0.2–0.4 s at Decay 2 (and at 2–3 % of Decay 20). It is a short, dense room unrelated to Decay;
-whether it stays, with a law of its own, is the owner's call at P1's gate.
+Each line feeds the room its last tap alone, and its six taps go to the output alone. With the taps'
+mix in the loop instead (P1's Return Mix), the `Bbd`'s mixer, which holds uncorrelated taps' level by
+√Σb², summed the taps coherently at low frequencies to Σb/√Σb² (√6 with all open) and put the loop
+gain over one; scaled back to the weighted average it was stable, but the taps in the loop are a
+comb whose gain reaches g only where they line up, so it decayed in 0.2–0.4 s at Decay 2, unrelated
+to Decay. The owner dropped it at P1's gate (2026-11-25), so Decay has one meaning everywhere.
 
-## The compander (noise answer 2)
+## No compander
 
-With the delay's compander on each line the tail does not decay at low level: an impulse's tail
-held at about −65 dBFS for as long as it was rendered, and every compander case with Return Mix never
-decayed at all (`bucket_verb_stability`, `compander-*-Mix`). With Return Tail it passed at Decay 20.
-Answer 1 (no compander, a timed snap) has every case passing.
+The chips' floor is handled by P3's timed snap, not a compander (the owner, 2026-11-25). With the
+delay's compander on each line, P1 measured an impulse's tail holding at about −65 dBFS rather than
+decaying, and no decay at all with the taps' mix in the loop; the compressor lifts a decaying tail on
+every lap. The module that prompted this has none either (`research:effects/erica-edu-diy-reverb.md`).
 
 ## The snap's K
 
 `bucket_verb_snap_calibration`: 31 settings × burst, ten seconds of noise and ten of a 40 Hz tone at
 Drive 8, each residual (noise off) against the floor of an idle render at the same settings and
 automation, 50 ms windowed RMS, 10 dB margin, through to the end. Every case reached its floor; the
-largest K was 1.62 (Size 200 ms), so K = 2.025 with the 1.25 headroom. P3 pins it.
+largest K was 1.62 (Size 200 ms), so K = 2.025 with the 1.25 headroom; unchanged when the taps' mix
+and the compander left. P3 pins it.
 
 ## What the sheets show that P1's numbers do not
 

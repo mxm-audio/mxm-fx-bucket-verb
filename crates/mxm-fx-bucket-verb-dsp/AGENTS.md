@@ -46,16 +46,14 @@ one the delay does not, it takes a copy, each copied file naming its source comm
 
 ## The decay law
 
-- **g_i = 10^(−3·τ_i / T60)** (Jot and Chaigne), τ_i each line's loop delay in force: its last tap's
-  under Return Tail. **Re-fit by measurement, never by arithmetic** (the delay's rule).
+- **The room is fed each line's last tap**, its whole length; the taps reach the output alone
+  ([NOTES.md](NOTES.md#the-room-is-fed-the-last-tap)).
+- **g_i = 10^(−3·τ_i / T60)** (Jot and Chaigne), τ_i each line's loop delay in force, its last tap's.
+  **Re-fit by measurement, never by arithmetic** (the delay's rule).
 - **Divided by the chip's slope at rest**, which Bias tips either side of one, and **held under
   `(1 − CEILING_MARGIN)` over its steepest slope** (`room::chip_slopes`), which keeps a loud input
   from leaving a ring ([NOTES.md](NOTES.md#the-ceiling-under-the-curves-steepest-slope)).
   `bucket_verb_stability` is what proves both; rerun it after any change to the loop.
-- **Under Return Mix the takeoff is scaled to the bank's weighted average** (`Σb·tap / Σb`): the
-  `Bbd`'s mixer holds uncorrelated taps' level by √Σb², but at low frequencies the taps sum
-  coherently, to Σb/√Σb², which would put the loop gain over one. Its law is not yet fitted
-  ([NOTES.md](NOTES.md#return-mix)).
 
 ## The taps
 
@@ -71,10 +69,13 @@ one the delay does not, it takes a copy, each copied file naming its source comm
 - **Drive scales the input to the chips and the wet back by the same factor**: small-signal gain
   unchanged, the chips' floor and curve traded against the signal.
 
-## Not yet here (P3)
+## The chips' floor, and doing nothing
 
-The activity contract (Mix at zero is Off), the snap to exact zero and its calibrated wait, `Tail`,
-the structural fades. Until then a structural change clears the lines at once.
+- **No compander** (the owner, 2026-11-25): the chips' hiss stays put, and P3's snap parks the room
+  on a calibrated wait, `K · T_max + lap_max + SNAP_HOLD_S`, K measured by
+  `bucket_verb_snap_calibration` ([NOTES.md](NOTES.md#no-compander)).
+- **Not yet here (P3):** the activity contract (Mix at zero is Off), the snap itself, `Tail`, the
+  structural fades. Until then a structural change clears the lines at once.
 
 ## Realtime and numbers
 

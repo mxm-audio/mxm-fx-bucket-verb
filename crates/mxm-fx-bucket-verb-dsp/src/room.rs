@@ -7,8 +7,7 @@
 use mxm_bucket_delay_dsp::bbd::{
     BIAS_OFFSET, BIAS_THD_MULTIPLIER, FilterMode, STAGES_PER_CLOCK_PERIOD, TAPS, nonlinearity,
 };
-use mxm_bucket_delay_dsp::compander::{Compander, Expander};
-use mxm_bucket_delay_dsp::{Bbd, CLOCK_MAX_HZ, CLOCK_MIN_HZ, Clock, Line, Return};
+use mxm_bucket_delay_dsp::{Bbd, CLOCK_MAX_HZ, CLOCK_MIN_HZ, Clock, Line};
 use mxm_dsp::guard::{finite_or, flush};
 use std::f64::consts::{FRAC_PI_4, TAU};
 
@@ -73,16 +72,6 @@ pub struct Shape {
     /// Both lines fit this chip: the delay's three single parts.
     pub chip: Line,
     pub filter: FilterMode,
-    pub noise: Noise,
-}
-
-/// How the chips' floor is handled: P1 hears both (the plan's *Noise, and doing nothing*).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Noise {
-    /// No compander: the floor stays put; the snap is timed.
-    Plain,
-    /// The delay's compander on each line: the floor falls with the signal.
-    Compander,
 }
 
 impl Default for Shape {
@@ -90,7 +79,6 @@ impl Default for Shape {
         Self {
             chip: Line::S3328,
             filter: FilterMode::Tracking,
-            noise: Noise::Plain,
         }
     }
 }
@@ -125,8 +113,6 @@ pub struct Controls {
     pub level: [f32; 2],
     /// −1 left .. 1 right.
     pub pan: [f32; 2],
-    /// What a line feeds the room: its last tap, or its tap mix.
-    pub ret: Return,
 }
 
 impl Default for Controls {
@@ -149,7 +135,6 @@ impl Default for Controls {
             taps: [last, last],
             level: [1.0, 1.0],
             pan: [-1.0, 1.0],
-            ret: Return::Tail,
         }
     }
 }
@@ -212,8 +197,6 @@ struct LineState {
     tilt: Tilt,
     out: Coupling,
     take: Coupling,
-    compander: Compander,
-    tail_expander: Expander,
     takeoff: f32,
     /// The shape last held while the bank weighed at least `BANK_FLOOR`.
     held: [f32; TAPS],
@@ -268,8 +251,6 @@ impl Room {
             tilt: Tilt::new(sample_rate),
             out: Coupling::new(sample_rate),
             take: Coupling::new(sample_rate),
-            compander: Compander::new(sample_rate),
-            tail_expander: Expander::new(sample_rate),
             takeoff: 0.0,
             held: Self::unit(&c.taps[i]).unwrap_or([0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
             taps: c.taps[i].map(|t| Smooth::new(t.max(0.0) as f64, SMOOTH_S, sample_rate)),
@@ -324,8 +305,6 @@ impl Room {
         for (b, s) in self.lines.iter_mut().zip(self.state.iter_mut()) {
             b.set_line(shape.chip);
             b.set_filter_mode(shape.filter);
-            s.compander.reset();
-            s.tail_expander.reset();
             s.takeoff = 0.0;
         }
         self.shape = shape;
@@ -337,8 +316,6 @@ impl Room {
             s.tilt.reset();
             s.out.reset();
             s.take.reset();
-            s.compander.reset();
-            s.tail_expander.reset();
             s.takeoff = 0.0;
         }
         self.wobble_phase = 0.0;
@@ -396,12 +373,10 @@ impl Room {
         let drive = self.drive.next(c.drive.max(1e-3) as f64) as f32;
         let mix = self.mix.next(c.mix.clamp(0.0, 1.0) as f64) as f32;
         let tap_stages = self.shape.chip.tap_stages(c.spread.clamp(0.0, 2.0));
-        let need_tail = c.ret == Return::Tail;
 
         // Each line's bank, continuous in its faders and never closed; its output gain; its gain g.
         let mut out_gain = [0f32; 2];
         let mut g = [0f32; 2];
-        let mut takeoff_scale = [1f32; 2];
         for i in 0..2 {
             let s = &mut self.state[i];
             let u: [f32; TAPS] =
@@ -420,28 +395,9 @@ impl Room {
             self.lines[i].set_bias(c.bias);
             out_gain[i] = norm.min(1.0) * s.level.next(c.level[i].max(0.0) as f64) as f32;
 
-            // The loop delay g is set from: the last tap's under Return Tail. Under Return Mix the
-            // takeoff is the bank's weighted average (below), so its low-frequency mode loops at the
-            // amplitude-weighted mean of the taps' delays; a provisional law P1 measures and refits.
-            let sum: f32 = bank.iter().sum();
-            let periods = if need_tail {
-                stages_to_periods(tap_stages[TAPS - 1])
-            } else {
-                (0..TAPS)
-                    .map(|k| bank[k] / sum * stages_to_periods(tap_stages[k]) as f32)
-                    .sum::<f32>() as f64
-            };
-            // The `Bbd` normalises its mix by √Σb², which holds the level of uncorrelated taps; at
-            // low frequencies the taps carry one signal and sum coherently, to Σb/√Σb² (√6 with six
-            // open), which would put the loop gain over one. Under Return Mix the takeoff is scaled
-            // back to the weighted average, so its loop gain there is g's, as the delay's
-            // `effective_taps` keeps its own.
-            takeoff_scale[i] = if need_tail {
-                1.0
-            } else {
-                bank.iter().map(|b| b * b).sum::<f32>().sqrt() / sum
-            };
-            let loop_s = periods / clocks[i];
+            // The room is fed each line's last tap, the line's whole length: the loop delay g is
+            // set from. The taps go to the output alone (NOTES.md, *The room is fed the last tap*).
+            let loop_s = stages_to_periods(tap_stages[TAPS - 1]) / clocks[i];
             // Jot's gain, divided by the chip's slope at rest (Bias tips it either side of one, which
             // would shorten or lengthen the room), and held under the steepest slope the curve can
             // reach, which would otherwise leave a loud input ringing on at long decays and small
@@ -463,21 +419,10 @@ impl Room {
             let s = &mut self.state[i];
             let x = s.tilt.process(inputs[i], tone) * drive;
             let fb = m[i][0] as f32 * returns[0] + m[i][1] as f32 * returns[1];
-            let mut into = finite_or(x + fb, 0.0);
-            if self.shape.noise == Noise::Compander {
-                into = s.compander.compress(into);
-            }
-            let (mut mixed, mut tail) =
-                self.lines[i].process(into, Clock::from_hz(clocks[i]), 1.0 / sr, need_tail);
-            if self.shape.noise == Noise::Compander {
-                mixed = s.compander.expand(mixed);
-                tail = if need_tail {
-                    s.tail_expander.process(tail)
-                } else {
-                    mixed
-                };
-            }
-            s.takeoff = s.take.process(tail * takeoff_scale[i]);
+            let into = finite_or(x + fb, 0.0);
+            let (mixed, tail) =
+                self.lines[i].process(into, Clock::from_hz(clocks[i]), 1.0 / sr, true);
+            s.takeoff = s.take.process(tail);
             let wet = s.out.process(mixed) * out_gain[i] / drive;
             let angle = (s.pan.next(c.pan[i].clamp(-1.0, 1.0) as f64) + 1.0) * FRAC_PI_4;
             wet_l += wet * angle.cos() as f32;
@@ -608,13 +553,11 @@ mod tests {
 
     #[test]
     fn reopening_a_different_tap_glides() {
-        // A live coupled tail; B's bank closed on tap 6, then tap 1 raised from zero, Return Mix
-        // (the case where the bank feeds the loop): no step in the wet.
-        // A step in B's takeoff would reach A's wet through the matrix as a click, so A's largest
-        // sample-to-sample move while tap 1 rises must not exceed its own before the change, when
-        // the tail was louder; and B, fading in, moves no more than A did.
+        // A live coupled tail; B's bank closed on tap 6, then tap 1 raised from zero: no step in
+        // the wet. A step in B's takeoff would reach A's wet through the matrix as a click, so A's
+        // largest sample-to-sample move while tap 1 rises must not exceed its own before the
+        // change, when the tail was louder; and B, fading in, moves no more than A did.
         let mut c = Controls {
-            ret: Return::Mix,
             mix: 1.0,
             decay_s: 4.0,
             ..Controls::default()
@@ -680,11 +623,7 @@ mod tests {
                         taps: [[1.0; TAPS]; 2],
                         ..Controls::default()
                     };
-                    let shape = Shape {
-                        chip,
-                        filter,
-                        noise: Noise::Plain,
-                    };
+                    let shape = Shape { chip, filter };
                     let mut room = Room::new(FS, shape, &c);
                     for n in 0..48_000 {
                         let x = if n < 24_000 {
