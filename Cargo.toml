@@ -1,30 +1,50 @@
 [workspace]
 resolver = "3"
-# P1: the DSP crate alone. The plugin, its host tests and xtask join at P4
-# (ops' plans/plan-mxm-fx-bucket-verb.md).
-members = ["crates/mxm-fx-bucket-verb-dsp"]
-default-members = ["crates/mxm-fx-bucket-verb-dsp"]
+members = [
+    "crates/mxm-fx-bucket-verb-dsp",
+    "plugins/mxm-fx-bucket-verb",
+    "plugins/mxm-fx-bucket-verb/host-tests",
+    "xtask",
+]
+# The fast tier: `cargo build` and `cargo test` here never build MXM Player or a
+# standalone audio backend; `cargo test --workspace` adds the host tests (the slow tier).
+default-members = [
+    "crates/mxm-fx-bucket-verb-dsp",
+    "plugins/mxm-fx-bucket-verb",
+    "xtask",
+]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.95"        # the GUI floor, for the plugin to come; the DSP crate overrides downward
+rust-version = "1.95"        # the GUI floor; the DSP crate overrides downward
 license = "GPL-3.0-or-later"
 authors = ["mxm"]
 repository = "https://github.com/mxm-audio/mxm-fx-bucket-verb"
 
 [workspace.dependencies]
-# Every mxm-audio dependency follows its repository's main; Cargo.lock pins the commit.
+# Every mxm-audio dependency follows its repository's main; Cargo.lock pins the commit. Crates.io
+# packages are pinned exactly.
 mxm-fx-bucket-verb-dsp = { path = "crates/mxm-fx-bucket-verb-dsp" }
 # The two lines are mxm-bucket-delay's device, as it is.
 mxm-bucket-delay-dsp = { git = "https://github.com/mxm-audio/mxm-bucket-delay", branch = "main" }
 mxm-dsp = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-rng = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-params = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-plugin-test = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-preset = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-telemetry = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-tempo = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-xtask = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-player = { git = "https://github.com/mxm-audio/mxm-player", branch = "main" }
+mxm-player-harness = { git = "https://github.com/mxm-audio/mxm-player", branch = "main" }
 # The collection's impulse-response analyser, for the tests' and examples' decay readings only.
 mxm-classic-verb-fit = { git = "https://github.com/mxm-audio/mxm-classic-verb", branch = "main" }
+nice-plug = { version = "=0.4.2", default-features = false, features = ["editor", "assert_process_allocs"] }
 
 [profile.release]
 lto = "thin"
+strip = "symbols"
 
 [profile.dev.package."*"]
 opt-level = 2
@@ -32,3 +52,15 @@ opt-level = 2
 # The verification tests render tens of seconds of audio through two clocked lines.
 [profile.test]
 opt-level = 2
+
+[profile.profiling]
+inherits = "release"
+debug = true
+strip = "none"
+
+# nice-plug as published, plus the patches in its fork's PATCHES.md, as every MXM repository that
+# builds a plugin patches it. The editor's forks, egui-baseview and nice-plug-egui, join with the
+# editor (P5): a patch nothing in the graph uses is listed as unused in Cargo.lock, which is how a
+# fork silently dropped by a newer upstream looks too (`ws status` warns on it).
+[patch.crates-io]
+nice-plug = { git = "https://github.com/mxm-audio/nice-plug", branch = "main" }

@@ -1,0 +1,23 @@
+[package]
+name = "mxm-fx-bucket-verb-host-tests"
+description = "mxm-fx-bucket-verb hosted by MXM Player: effect chain through the real host, against its release bundle. The slow tier: `cargo test -p mxm-fx-bucket-verb` never builds the player."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+# The tests are in `tests/`; the library is empty and not test-built.
+test = false
+doctest = false
+
+[dev-dependencies]
+mxm-player.workspace = true
+mxm-player-harness.workspace = true
+# Mix is set to zero by loading a state into the chain's instance, as a host restores a project:
+# the player's own CLAP host extension crate and version, and the state's JSON.
+clack-extensions = { version = "=0.1.1", default-features = false, features = ["clack-host", "state"] }
+serde_json = "=1.0.145"

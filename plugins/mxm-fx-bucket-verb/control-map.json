@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "_comment": [
+    "Which of mxm-fx-bucket-verb's parameters fill the collection's control roles.",
+    "Roles come from docs/MXM_CONTROL_MAP.md, which is normative; parameters are named by",
+    "their permanent string id, never by display name.",
+    "",
+    "Mix fills the existing fx.reverb role, as the spring, the shimmer and the classic verb do: it",
+    "is how much reverb is in what you hear. Size and Decay fill the classic verb's fx.verb_size",
+    "and fx.verb_decay, whose meanings and log curves are the same.",
+    "",
+    "The brief's new Bucket verb page (Couple, Ratio, Sign, Tone, Drive, Wobble and Rate) needs",
+    "its roles in the standard first, a change to mxm-kit; until then those controls stay",
+    "unmapped, with the shape controls the brief leaves off the controller for good: the tap",
+    "faders, Level, Pan, Chip, Filter, Bias and Spread."
+  ],
+  "instruments": [
+    {
+      "clap_id": "dk.mxm.mxm-fx-bucket-verb",
+      "name": "mxm-fx-bucket-verb",
+      "params": {
+        "fx.reverb": "mix",
+        "fx.verb_size": "size",
+        "fx.verb_decay": "decay"
+      }
+    }
+  ]
+}

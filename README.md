@@ -8,8 +8,9 @@ the clock, so a bigger room is darker, noisier and grainier, as the chips are.
 
 Part of the MXM collection: every instrument, effect and tool lives in its own repository under
 [github.com/mxm-audio](https://github.com/mxm-audio), built on
-[mxm-kit](https://github.com/mxm-audio/mxm-kit). **In development:** today it is the DSP crate; the
-plugin comes later.
+[mxm-kit](https://github.com/mxm-audio/mxm-kit). **In development:** the room's DSP crate and the
+CLAP and VST3 plugin around it, [`plugins/mxm-fx-bucket-verb`](plugins/mxm-fx-bucket-verb/README.md),
+which has no panel of its own yet; the panel and the factory presets come next.
 
 ## Credit
 
@@ -25,10 +26,13 @@ Designing Artificial Reverberators* (AES, 1991).
 
 ## Building
 
-Rust 1.87 or newer for the DSP crate.
+Rust 1.95 or newer for the plugin, 1.87 for the DSP crate alone.
 
 ```bash
-cargo test
+cargo test                                        # the fast tier: the DSP crate and the plugin
+cargo xtask bundle mxm-fx-bucket-verb --release   # the .clap and .vst3, installed
+cargo xtask fetch                                 # the plugin the host tests play into it
+cargo test -p mxm-fx-bucket-verb-host-tests       # the slow tier: through MXM Player
 cargo run --release --example bucket_verb_spike -- <data dir>   # P1's renders and their analysis
 ```
 
