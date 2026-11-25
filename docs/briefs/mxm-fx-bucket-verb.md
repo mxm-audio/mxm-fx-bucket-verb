@@ -31,8 +31,9 @@ Five: **Size**, **Decay**, **Couple**, **Ratio** and **Mix**. Couple and Ratio a
 unlike the collection's others: Couple joins or parts the two lines, Ratio decides how often their echoes
 meet.
 
-**Thirty-two parameters in all** (§5): the owner's rule that there is no goal to have few, as long as each
-does something (2026-09-05). Twelve of them are the two lines' tap faders.
+**Thirty-two parameters in the room** (§5), and **fifty more for its movement** (§12): two LFOs and their
+routes, and the tap motion. The owner's rule that there is no goal to have few, as long as each does
+something (2026-09-05). Twelve of the room's are the two lines' tap faders.
 
 ## 3. Signal flow that must be visible
 
@@ -69,9 +70,11 @@ cards, following the signal:
 | Card | Holds |
 |---|---|
 | **Room** | Size and Size sync, Ratio, Couple, Sign, Decay, and the room display (§8) |
-| **Lines** | line A's six tap faders, Level and Pan; line B's; Spread |
+| **Lines** | line A's six tap faders, Level and Pan; line B's; Spread; the tap motion (§12) |
 | **Chip** | Chip, Filter, Bias, Drive, Tone |
-| **Movement** | Wobble, Rate and Rate sync, Mix |
+| **Movement** | Wobble, Rate and Rate sync; LFO 1 and LFO 2 (§12); Mix |
+
+A route from an LFO sits under the control it moves, on that control's card (§12).
 
 ## 5. Advanced controls and their disclosure
 
@@ -122,7 +125,8 @@ disagree):
 
 - **Ratio is visible** as the two constellations' lengths, and where their marks line up;
 - **Size moves both together**, which teaches that one clock drives them;
-- **each mark's brightness is its fader**, so a preset's early reflections read at a glance;
+- **each mark's brightness is its level in force**, its fader and the tap motion (§12) together, from
+  telemetry, so a preset's early reflections read at a glance and the motion is seen moving;
 - **the last marks join through the matrix**, drawn as two crossing returns whose weight is Couple, the
   inverted one marked while Sign is Minus.
 
@@ -159,23 +163,76 @@ rail's colour, not the accent), and an **Off** badge sits at the display's corne
 the lines are empty and cost no CPU* on hover. The Mix knob stays as it is: it is the way out. Two
 channels, never hue alone.
 
+## 12. Movement: two LFOs and the tap motion (P7)
+
+The owner's trial in newDAWn (2026-11-25): **two LFOs besides Wobble**, assignable to **any parameter
+except the Lines card's**; and **a tap motion of its own on the Lines card**, one panel whose settings
+the twelve taps share while **each tap gets its own value** ("the actual values should not come from one
+LFO, they should be unique for each tab"). **The room's structure does not change.**
+
+### The two LFOs
+
+Free-running, never restarted by the input. **The kit's standard LFO** (the owner, 2026-11-25: "Some of
+the LFOs are based on specific machins and so should not be in a library.; but yes make a standard one in
+the library"): MXM Modal Synth's general LFO, which copies no machine, lifted into mxm-kit with its shapes,
+ids and names; the machines' LFOs stay with their instruments. **No depth control**: each route's amount
+is its depth, the collection's shared modulation.
+
+| Parameter (id) | Range, curve, default | What it does |
+|---|---|---|
+| **LFO 1 Rate** (`lfo1_rate`) | 0.02–20 Hz, log; 0.2 Hz | Its speed |
+| **LFO 1 sync** (`lfo1_sync`) | off/on; off | The collection's tempo sync, the LFO span |
+| **LFO 1 Shape** (`lfo1_shape`) | Sine / Triangle / Saw up / Saw down / Square / Sample and hold / Smooth random (the kit's, ids `sine` … `smooth_random`); Sine | Sample and hold: a new random value each cycle, held; Smooth random: a raised-cosine glide from one random value to the next |
+| **LFO 2** (`lfo2_rate`, `lfo2_sync`, `lfo2_shape`) | as LFO 1; its Rate 0.13 Hz | A second, slower by default so the two do not move in step |
+
+**Targets: the ten continuous controls off the Lines card**: Size, Ratio, Couple and Decay (Room);
+Bias, Drive and Tone (Chip); Wobble, Rate and Mix (Movement). **Not the switches** (Sign, Chip, Filter,
+the syncs): an LFO flipping one is a structural fade at every edge, a click machine rather than a
+movement. Not the LFOs' own controls.
+
+**Routes are the shared modulation's** (`mxm-modulation`, `mxm-modulation-params`): for each target and
+LFO an amount `mod_<target>_lfo1` (−100…+100 % of the target's whole travel, in its own curve) and its
+presence `mod_<target>_lfo1on`, forty parameters. Each sits under the control it moves, added with
+`‹ modulate ›` and removed with its cross.
+
+**Applied in the room at its control rate**, in the target's own travel, then held to it. **After
+Size's glide**: an LFO on Size moves the clock as Wobble does, its pitch bend the chips' own, not
+smoothed away by the glide. **Off is the Mix knob at zero, unmodulated**: an LFO on Mix moves the wet but
+never switches the room Off or parks it. **The tail and the snap use the longest Decay the routes can
+reach**, so a modulated Decay is never cut short.
+
+### The tap motion
+
+| Parameter (id) | Range, curve, default | What it does |
+|---|---|---|
+| **Motion** (`tap_motion`) | 0–100 %, linear; 0 (still) | How far each tap's level moves from its fader, up and down, held to 0–100 % |
+| **Rate** (`tap_rate`) | 0.05–20 Hz, log; 1 Hz | How often each tap takes a new value |
+| **Rate sync** (`tap_sync`) | off/on; off | The tempo sync, the LFO span |
+| **Smooth** (`tap_smooth`) | 0–100 %, linear; 0 | 0: a step to each new value, a sample and hold, with only a 2 ms ramp against clicks; 100 %: a smooth glide from one value to the next |
+
+**Each of the twelve taps has its own random sequence**, stepping at the shared Rate but at its own
+phase (tap *k* of the twelve at *k*/12 of a step), so they never change together: one panel, twelve
+values. A closed tap opens and an open one dips, so Motion alone turns a single echo into a moving
+cluster of reflections. **It moves only what the taps send to the output**: the room is fed each line's
+last tap at its own level, so the motion never touches the loop and cannot change its stability.
+
 ## Init
 
 The room P1 heard: Chip 3328, Size 50 ms, Ratio φ, Couple 100 %, Sign Minus, Decay 2 s, Tracking, Bias 0,
 Spread 100 %, Tone 0, Drive 0 dB, Wobble 0 at 0.5 Hz, each line's tap 6 alone at 100 %, Levels 0 dB, A
-left and B right, **Mix 35 %**.
+left and B right, **Mix 35 %**. **No route present and Motion at zero** (§12): the LFOs run at their
+defaults, moving nothing, so Init is still the room P1 heard.
 
 ## Factory presets
 
-**Twenty-four, in four groups of six, so the bank teaches the experiments** (the plan's P6):
-
-- **Echoes**: Couple 0, one line heard, single and multi-tap echoes, a tempo-synced one.
-- **Corridors**: Couple 0, both lines, short Sizes: the flutter, at φ and at simple ratios.
-- **Rooms**: Couple 100 %, Sign Minus, from small and bright on the 4096 chip to large and dark on the
-  1024, early reflections from the taps.
-- **Rings and warble**: Sign Plus, Ratio at 3/2 and 1, Wobble wide: the metallic and the seasick.
-
-Chosen by ear at P6; none may clip at −2 dBFS, none inaudible.
+**Fifty, the collection's number, and diffuse first** (the owner, 2026-11-25: the first draft of
+twenty-four was "too delay like", most of it "very short delay feedbacks on the verge of being a comb
+filter"; "Just make the sounds more diffuse"). The structure stays; diffusion comes from settings the
+owner found by playing: Couple at 100 %, Ratio away from simple ratios, taps open for early reflections,
+the tap motion turning them into a moving cluster, Wobble and the LFOs smearing the modes, and Sizes long
+enough not to ring as a comb. **Most of the bank is rooms, halls, chambers, plates and washes**; echoes,
+corridors and rings stay as a minority that shows what the controls do. Chosen by ear at P8, after the
+movement exists; none may clip at −2 dBFS, none inaudible.
 
 ## Control map
 
@@ -214,3 +271,4 @@ page of its own is a decision of its own if the reverb goes to the beta testers.
 - [x] The size floor pinned by a test (P5: `the_minimum_window_holds_the_widest_card`; the opening
   size by `the_opening_size_is_the_budget_hugged`, the pages at 1× and 2× by
   `the_pages_hold_at_one_and_two_times`).
+- [ ] §12's two LFOs, routes and tap motion approved by the owner (P7's gate), and with them their ids.
