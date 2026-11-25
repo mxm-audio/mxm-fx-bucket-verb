@@ -88,8 +88,10 @@ pub const SNAP_K: f64 = 2.025;
 const OFF_MIX: f64 = 1e-4;
 
 /// The tap motion's shortest glide, seconds: at Smooth zero each tap steps to its new value over
-/// this, a sample and hold kept from clicking (the brief, §12). **Chosen**, the brief's 2 ms.
-pub const TAP_RAMP_S: f64 = 0.002;
+/// this, a sample and hold kept from clicking (the brief, §12). **[`SMOOTH_S`], the collection's
+/// smoothing for what multiplies the audio**: 2 ms clicked, a step in a tap's level on a held chord
+/// adding 6–20 dB below 100 Hz (the owner heard it at Motion 10 %, 1/8; `bucket_verb_motion_probe`).
+pub const TAP_RAMP_S: f64 = SMOOTH_S;
 
 /// Where a Motion smoother headed for zero lands on it, a fraction of a fader's travel (−120 dB), so
 /// Motion back at zero is the still room to the bit again rather than an ever-smaller motion.

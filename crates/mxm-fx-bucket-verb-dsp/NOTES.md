@@ -141,3 +141,21 @@ is the Decay in force, P3's.
   of the table is unchanged.
 - **Falsified before trusted**: the loop test fails with the gain scaled by Motion, the taps test
   with every tap set off at phase nought, the amount-zero test as above.
+
+## The tap motion's step is the faders' 20 ms
+
+At Smooth 0 each tap steps to its new level over `TAP_RAMP_S`, the shortest glide. It was 2 ms, and
+it clicked: the owner heard the motion go "into noise and randomness" at Motion 10 %, Rate 1/8 and
+Smooth 0 (2026-11-25). A tap's level multiplies the audio, and the collection smooths what does over
+5–20 ms; 2 ms was under that. `bucket_verb_motion_probe` measured it on the held chord, wet alone,
+the energy below 100 Hz against the still room's (−47 dB of the wet at 10–60 Hz, −49 dB at
+60–100 Hz):
+
+- at 2 ms, Motion 100 %, 1 Hz: −40.6 and −36.9 dB; at 8 Hz: −29.1 and −26.4 dB;
+- at 20 ms (`SMOOTH_S`): 1 Hz −47.6 and −38.1 dB; 8 Hz −41.0 and −33.1 dB;
+- at Smooth 100 %, either: −45.1 and −51.7 dB.
+
+Below 60 Hz the 20 ms step is as clean as the still room at 1 Hz; between 60 and 100 Hz a stepped
+level keeps sidebands within its ramp's bandwidth of the chord's lowest partial (165 Hz), the price
+of a step that is still a step. The high bands never moved, and the chips' noise is not what the
+motion lets through: the probe's noiseless twin measures the same.

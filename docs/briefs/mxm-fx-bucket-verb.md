@@ -208,7 +208,7 @@ reach**, so a modulated Decay is never cut short.
 | **Motion** (`tap_motion`) | 0–100 %, linear; 0 (still) | How far each tap's level moves from its fader, up and down, held to 0–100 % |
 | **Rate** (`tap_rate`) | 0.05–20 Hz, log; 1 Hz | How often each tap takes a new value |
 | **Rate sync** (`tap_sync`) | off/on; off | The tempo sync, the LFO span |
-| **Smooth** (`tap_smooth`) | 0–100 %, linear; 0 | 0: a step to each new value, a sample and hold, with only a 2 ms ramp against clicks; 100 %: a smooth glide from one value to the next |
+| **Smooth** (`tap_smooth`) | 0–100 %, linear; 0 | 0: a step to each new value, a sample and hold, with only the faders' 20 ms ramp against clicks (2 ms clicked: the owner, 2026-11-25); 100 %: a smooth glide from one value to the next |
 
 **Each of the twelve taps has its own random sequence**, stepping at the shared Rate but at its own
 phase (tap *k* of the twelve at *k*/12 of a step), so they never change together: one panel, twelve
