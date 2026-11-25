@@ -11,8 +11,8 @@
 use mxm_dsp::guard::flush;
 use std::f64::consts::TAU;
 
-/// Where the two halves cross. **Chosen**, as a starting point for P1's listening; the brief settles
-/// it by ear (ops' `plans/plan-mxm-fx-bucket-verb.md`).
+/// Where the two halves cross. **Chosen by ear** (the owner, 2026-11-25, "800 Hz", against 400 and
+/// 1600 Hz rendered by `examples/bucket_verb_tilt_pivots.rs`).
 pub const TILT_PIVOT_HZ: f64 = 800.0;
 
 #[derive(Debug, Clone)]

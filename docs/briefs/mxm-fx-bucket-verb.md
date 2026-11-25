@@ -90,7 +90,7 @@ once written; they are proposed here.
 | **Filter** (`filter`) | Tracking / Fixed; Tracking | Tracking: the chips' filters follow their clocks. Fixed: the 2 kHz filters of Panasonic's echo circuits, dark walls whose treble dies within a few laps |
 | **Bias** (`bias`) | −1…1, bipolar; 0 | The chips' trimmer: grit either side of the minimum. The loop gain divides out its effect on the slope, so Bias changes the grit, not the length |
 | **Spread** (`spread`) | 0–200 %, linear; 100 % | Stretches both lines' tap constellations about their last taps (the delay's Spread) |
-| **Tone** (`tone`) | −100…100 %, bipolar; 0 | A tilt at the input, once, never in the loop: the low-pass alone at −100 %, flat at 0, the high-pass alone at +100 %. Pivot 800 Hz, chosen; settled by ear before P4 |
+| **Tone** (`tone`) | −100…100 %, bipolar; 0 | A tilt at the input, once, never in the loop: the low-pass alone at −100 %, flat at 0, the high-pass alone at +100 %. Pivot 800 Hz, chosen by the owner by ear |
 | **Drive** (`drive`) | −12…+18 dB, linear in dB; 0 dB | Level into the chips, the wet scaled back by the same: grit and floor traded, small-signal level unchanged |
 | **Wobble** (`wobble`) | 0–100 %, linear; 0 | Moves the base clock, B following: small depths smooth the room, large ones warble, as a bucket brigade does |
 | **Rate** (`rate`) | 0.05–8 Hz, log; 0.5 Hz | Wobble's rate |
@@ -210,5 +210,5 @@ you set and store, not what you reach for while it plays. Roles enter the standa
 - [x] The visualization is fed by the audio thread's own value, its geometry by the DSP's.
 - [x] The Off state is carried by two channels, not hue.
 - [x] The owner approves this brief (P2's gate), and with it the ids, Mix's default and the control map (2026-11-25: "approved").
-- [ ] The tilt's pivot settled by ear before P4.
+- [x] The tilt's pivot settled by ear before P4: 800 Hz (the owner, 2026-11-25).
 - [ ] The size floor pinned by a test, at P5.
