@@ -118,10 +118,14 @@ technique or paper it comes from.
 # Ownership
 
 Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `README.md`,
-`CONTRIBUTING.md`, `.github/` and `tools/`. Each folder with an `AGENTS.md` owns its contents; the
-index is below.
+`CONTRIBUTING.md`, `.github/`, `docs/` and `tools/`. Each folder with an `AGENTS.md` owns its contents;
+the index is below.
 
-- **Where it stands** (2026-11-25): P1 of the plan, the DSP crate alone. The plugin, its host tests,
+- **`docs/briefs/mxm-fx-bucket-verb.md` is the gating document** for the plugin and its editor
+  (design system §14): its parameters, ids, ranges, Init, presets and control map. Implement it, do not
+  re-decide it; it awaits the owner's approval (P2).
+
+- **Where it stands** (2026-11-25): P1 passed, P2's brief written; the DSP crate alone. The plugin, its host tests,
   `xtask`, `bundler.toml`, `test-bundles.txt` and `plugins/AGENTS.md` join at P4.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The two
   lines are **mxm-bucket-delay's device, as it is** (`mxm-bucket-delay-dsp`), so a change there
