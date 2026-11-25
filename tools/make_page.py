@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DATA = HERE / "data" / "spike"
+# The data folder: the spike's unless another is named (`python3 tools/make_page.py tools/data/tilt`).
+DATA = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE / "data" / "spike"
 WS = HERE.parents[2]
 PAGE = WS / "instruments" / "mxm-twf-synth" / "tools" / "page.py"
 SHEETS = WS / "tools" / "mxm-tools" / "sheets" / "sheets.py"
@@ -43,6 +44,10 @@ def main():
     data["lede"] = ("Two MN3011 lines at Init, each setting changing one thing, each sound at Mix 0.5 against its dry "
                     "input. Mono here (the page sums line A and line B); the stereo files, A left and B right, are in "
                     "each setting's renders folder.")
+    # A data folder may name its own header (header.json: title, eyebrow, lede).
+    header = DATA / "header.json"
+    if header.exists():
+        data.update(json.loads(header.read_text(encoding="utf-8")))
     data["names"] = {s[0]: s[1] for s in settings}
     data["legend"] = [["Dry", "The dry input, no reverb"]] + [[s[1], s[2] or "—"] for s in settings]
     js.write_text(head + "const DATA = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
@@ -56,7 +61,7 @@ def main():
                   for s in settings for n, label in STIMULI),
         encoding="utf-8",
     )
-    subprocess.run([sys.executable, str(SHEETS), "set", str(rows), str(DATA / "sheets"), "--title", "Bucket verb P1",
+    subprocess.run([sys.executable, str(SHEETS), "set", str(rows), str(DATA / "sheets"), "--title", data["title"],
                     "--names", "Dry,Reverb", "--span", "4", "--views", "hz-candidate,hz-difference"], check=True)
     print("PAGE:", (out / "index.html").as_uri())
 

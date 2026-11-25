@@ -23,8 +23,14 @@ pub struct Tilt {
 
 impl Tilt {
     pub fn new(sample_rate: f32) -> Self {
+        Self::with_pivot(sample_rate, TILT_PIVOT_HZ)
+    }
+
+    /// A tilt about another pivot: for choosing `TILT_PIVOT_HZ` by ear
+    /// (`examples/bucket_verb_tilt_pivots.rs`).
+    pub fn with_pivot(sample_rate: f32, pivot_hz: f64) -> Self {
         Self {
-            a: 1.0 - (-TAU * TILT_PIVOT_HZ / sample_rate as f64).exp(),
+            a: 1.0 - (-TAU * pivot_hz / sample_rate as f64).exp(),
             lp: 0.0,
         }
     }
