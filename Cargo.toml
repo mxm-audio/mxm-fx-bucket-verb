@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+# P1: the DSP crate alone. The plugin, its host tests and xtask join at P4
+# (ops' plans/plan-mxm-fx-bucket-verb.md).
+members = ["crates/mxm-fx-bucket-verb-dsp"]
+default-members = ["crates/mxm-fx-bucket-verb-dsp"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"        # the GUI floor, for the plugin to come; the DSP crate overrides downward
+license = "GPL-3.0-or-later"
+authors = ["mxm"]
+repository = "https://github.com/mxm-audio/mxm-fx-bucket-verb"
+
+[workspace.dependencies]
+# Every mxm-audio dependency follows its repository's main; Cargo.lock pins the commit.
+mxm-fx-bucket-verb-dsp = { path = "crates/mxm-fx-bucket-verb-dsp" }
+# The two lines are mxm-bucket-delay's device, as it is.
+mxm-bucket-delay-dsp = { git = "https://github.com/mxm-audio/mxm-bucket-delay", branch = "main" }
+mxm-dsp = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-rng = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+# The collection's impulse-response analyser, for the tests' and examples' decay readings only.
+mxm-classic-verb-fit = { git = "https://github.com/mxm-audio/mxm-classic-verb", branch = "main" }
+
+[profile.release]
+lto = "thin"
+
+[profile.dev.package."*"]
+opt-level = 2

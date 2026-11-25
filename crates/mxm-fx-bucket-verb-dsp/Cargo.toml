@@ -1,0 +1,21 @@
+[package]
+name = "mxm-fx-bucket-verb-dsp"
+description = "DSP for mxm-fx-bucket-verb: two of mxm-bucket-delay's bucket brigade lines joined into a room"
+version.workspace = true
+edition.workspace = true
+# Its runtime dependencies are the delay's device (1.87) and mxm-dsp: no GUI floor here.
+rust-version = "1.87"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+mxm-bucket-delay-dsp.workspace = true
+mxm-dsp.workspace = true
+
+[dev-dependencies]
+# The delay's test-only noiseless twin (`Bbd::silence_noise`); resolver 3 keeps this feature out of
+# every shipped build.
+mxm-bucket-delay-dsp = { workspace = true, features = ["test-hooks"] }
+mxm-classic-verb-fit.workspace = true
+mxm-rng.workspace = true

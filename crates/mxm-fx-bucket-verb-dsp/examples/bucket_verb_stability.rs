@@ -1,0 +1,341 @@
+//! P1's stability cases (ops' `plans/plan-mxm-fx-bucket-verb.md`, *Stability is established, not
+//! assumed*): ten seconds of full-scale noise or a 40 Hz tone at Drive's and Decay's maximum, then
+//! silence, across every switch and the ends of the continuous controls, still and automated. There
+//! is no snap in P1, and the renders are the noiseless twins, so what is measured is the signal's own
+//! decay.
+//!
+//! A case passes when its wet falls through 60 dB at no less than the T60 law's rate (its fitted T60
+//! within `TOL` of the largest Decay the quiet saw) and its DC stays under `DC_MAX`.
+//!
+//! `cargo run --release --example bucket_verb_stability -- <out.tsv>`
+
+#[path = "support/mod.rs"]
+mod support;
+
+use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Noise, Return, Room, Shape, Sign, TAPS};
+use std::fmt::Write as _;
+use support::*;
+
+/// Provisional maxima the brief will fix: a 20 s Decay, Drive at +18 dB.
+const DECAY_MAX_S: f64 = 20.0;
+const DRIVE_MAX: f32 = 8.0;
+/// Verification 3's tolerance.
+const TOL: f64 = 0.10;
+/// The DC bound, full scale.
+const DC_MAX: f64 = 0.01;
+const EXCITE_S: f64 = 10.0;
+const LADDER: [f32; TAPS] = [1.0, 0.909, 0.834, 0.769, 0.714, 0.667];
+
+#[derive(Clone, Copy, Debug)]
+enum Auto {
+    None,
+    Size,
+    Ratio,
+    Couple,
+    Decay,
+    Drive,
+}
+
+struct Case {
+    id: String,
+    shape: Shape,
+    c: Controls,
+    auto: Auto,
+}
+
+/// A slow triangle, 0..1..0 over `period` seconds.
+fn tri(i: usize, period: f64) -> f64 {
+    let p = (i as f64 / FS as f64 / period).fract();
+    1.0 - (2.0 * p - 1.0).abs()
+}
+
+fn lerp_log(a: f64, b: f64, t: f64) -> f64 {
+    (a.ln() + (b.ln() - a.ln()) * t).exp()
+}
+
+fn apply(auto: Auto, base: &Controls, i: usize) -> Controls {
+    let t = tri(i, 7.0);
+    match auto {
+        Auto::None => *base,
+        Auto::Size => Controls {
+            size_s: lerp_log(0.008, 0.2, t),
+            ..*base
+        },
+        Auto::Ratio => Controls {
+            ratio: lerp_log(0.5, 4.0, t),
+            ..*base
+        },
+        Auto::Couple => Controls { couple: t, ..*base },
+        Auto::Decay => Controls {
+            decay_s: lerp_log(0.5, DECAY_MAX_S, t),
+            ..*base
+        },
+        Auto::Drive => Controls {
+            drive: lerp_log(1.0, DRIVE_MAX as f64, t) as f32,
+            ..*base
+        },
+    }
+}
+
+fn cases() -> Vec<Case> {
+    let base = Controls {
+        decay_s: DECAY_MAX_S,
+        drive: DRIVE_MAX,
+        mix: 1.0,
+        taps: [LADDER, LADDER],
+        ..Controls::default()
+    };
+    let s0 = Shape::default();
+    let mut out = Vec::new();
+    let mut push =
+        |id: String, shape: Shape, c: Controls, auto: Auto| out.push(Case { id, shape, c, auto });
+    for chip in [Line::S1024, Line::S3328, Line::S4096] {
+        for filter in [FilterMode::Tracking, FilterMode::Fixed] {
+            for sign in [Sign::Minus, Sign::Plus] {
+                for ret in [Return::Tail, Return::Mix] {
+                    let id = format!("{}-{:?}-{:?}-{:?}", chip.stages(), filter, sign, ret);
+                    push(
+                        id,
+                        Shape { chip, filter, ..s0 },
+                        Controls { sign, ret, ..base },
+                        Auto::None,
+                    );
+                }
+            }
+        }
+    }
+    for (id, c) in [
+        (
+            "size-8ms",
+            Controls {
+                size_s: 0.008,
+                ..base
+            },
+        ),
+        (
+            "size-200ms",
+            Controls {
+                size_s: 0.2,
+                ..base
+            },
+        ),
+        ("ratio-0.5", Controls { ratio: 0.5, ..base }),
+        ("ratio-4", Controls { ratio: 4.0, ..base }),
+        (
+            "couple-0",
+            Controls {
+                couple: 0.0,
+                ..base
+            },
+        ),
+        (
+            "couple-half",
+            Controls {
+                couple: 0.5,
+                ..base
+            },
+        ),
+        (
+            "spread-0",
+            Controls {
+                spread: 0.0,
+                ..base
+            },
+        ),
+        (
+            "spread-2",
+            Controls {
+                spread: 2.0,
+                ..base
+            },
+        ),
+        ("bias-minus", Controls { bias: -1.0, ..base }),
+        ("bias-plus", Controls { bias: 1.0, ..base }),
+        (
+            "wobble-max",
+            Controls {
+                wobble: 1.0,
+                wobble_rate_hz: 7.0,
+                ..base
+            },
+        ),
+        (
+            "taps-all",
+            Controls {
+                taps: [[1.0; TAPS]; 2],
+                ..base
+            },
+        ),
+    ] {
+        push(id.into(), s0, c, Auto::None);
+    }
+    // Where small rooms stop decaying: the size, the filter and the chip, so a clock whose
+    // tracking filters sit above the host's Nyquist can be told from the curve's slope.
+    for size in [0.008, 0.015, 0.025] {
+        for (tag, shape) in [
+            ("tracking", s0),
+            (
+                "fixed",
+                Shape {
+                    filter: FilterMode::Fixed,
+                    ..s0
+                },
+            ),
+            (
+                "mn3007",
+                Shape {
+                    chip: Line::S1024,
+                    ..s0
+                },
+            ),
+        ] {
+            push(
+                format!("small-{}ms-{tag}", size * 1e3),
+                shape,
+                Controls {
+                    size_s: size,
+                    ..base
+                },
+                Auto::None,
+            );
+        }
+    }
+    for auto in [
+        Auto::Size,
+        Auto::Ratio,
+        Auto::Couple,
+        Auto::Decay,
+        Auto::Drive,
+    ] {
+        push(format!("auto-{auto:?}").to_lowercase(), s0, base, auto);
+    }
+    for chip in [Line::S1024, Line::S3328, Line::S4096] {
+        for ret in [Return::Tail, Return::Mix] {
+            push(
+                format!("compander-{}-{:?}", chip.stages(), ret),
+                Shape {
+                    chip,
+                    noise: Noise::Compander,
+                    ..s0
+                },
+                Controls { ret, ..base },
+                Auto::None,
+            );
+        }
+    }
+    out
+}
+
+struct Outcome {
+    line: String,
+    pass: bool,
+}
+
+fn run(case: &Case, excitation: &str) -> Outcome {
+    let n_ex = samples(EXCITE_S);
+    let mut rng = Rng(0x5eed_1234);
+    let input: Vec<f32> = match excitation {
+        "noise" => (0..n_ex).map(|_| rng.next()).collect(),
+        _ => (0..n_ex)
+            .map(|i| (std::f64::consts::TAU * 40.0 * i as f64 / FS as f64).sin() as f32)
+            .collect(),
+    };
+    let tail = samples((1.0 + TOL) * DECAY_MAX_S * 1.25 + 2.0);
+    let mut room: Room = room(case.shape, &case.c, true);
+    let mut t_max: f64 = 0.0;
+    let mut lap_max: f64 = 0.0;
+    let (l, r) = render(&mut room, &input, tail, |i, room| {
+        let c = apply(case.auto, &case.c, i);
+        if !matches!(case.auto, Auto::None) {
+            room.set_controls(&c);
+        }
+        if i >= n_ex {
+            t_max = t_max.max(c.decay_s);
+            let rd = room.readings();
+            lap_max = lap_max.max(rd[0].loop_s.max(rd[1].loop_s));
+        }
+    });
+    // 50 ms windows every 10 ms, from the stop.
+    let hop = samples(0.010);
+    let env = envelope_db(&l, &r, samples(0.050), hop);
+    let start = n_ex / hop + 5; // 50 ms after the stop: the window is past the excitation
+    let l0 = env[start..start + 10]
+        .iter()
+        .cloned()
+        .fold(f64::MIN, f64::max);
+    let at = |db: f64| {
+        env[start..]
+            .iter()
+            .position(|v| *v <= l0 + db)
+            .map(|k| k as f64 * hop as f64 / FS as f64)
+    };
+    let fit = match (at(-10.0), at(-50.0)) {
+        (Some(a), Some(b)) if b > a => Some(60.0 * (b - a) / 40.0),
+        _ => None,
+    };
+    let reach60 = at(-60.0);
+    let dc = {
+        let end = n_ex
+            + reach60
+                .map(|t| (t * FS as f64) as usize)
+                .unwrap_or(l.len() - n_ex);
+        let s: f64 = l[n_ex..end]
+            .iter()
+            .zip(&r[n_ex..end])
+            .map(|(a, b)| (*a as f64 + *b as f64) / 2.0)
+            .sum();
+        (s / (end - n_ex).max(1) as f64).abs()
+    };
+    let limit = (1.0 + TOL) * t_max;
+    let pass = fit.is_some_and(|t| t <= limit)
+        && reach60.is_some_and(|t| t <= limit + lap_max + 0.5)
+        && dc < DC_MAX;
+    let line = format!(
+        "{}\t{}\t{:.1}\t{}\t{}\t{:.1}\t{:.2e}\t{}",
+        case.id,
+        excitation,
+        l0,
+        fit.map(|t| format!("{:.2}", t / t_max))
+            .unwrap_or("—".into()),
+        reach60
+            .map(|t| format!("{t:.1}"))
+            .unwrap_or("not reached".into()),
+        t_max,
+        dc,
+        if pass { "pass" } else { "FAIL" }
+    );
+    Outcome { line, pass }
+}
+
+fn main() {
+    let out = std::env::args()
+        .nth(1)
+        .expect("usage: bucket_verb_stability <out.tsv>");
+    let all = cases();
+    let mut rows = Vec::new();
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = all
+            .iter()
+            .flat_map(|c| ["noise", "tone"].into_iter().map(move |e| (c, e)))
+            .collect::<Vec<_>>()
+            .chunks(8)
+            .map(|chunk| {
+                let chunk = chunk.to_vec();
+                scope.spawn(move || chunk.iter().map(|(c, e)| run(c, e)).collect::<Vec<_>>())
+            })
+            .collect();
+        for j in jobs {
+            rows.extend(j.join().unwrap());
+        }
+    });
+    let mut table = String::from(
+        "case\texcitation\tlevel at stop dB\tT60 fit / T_max\t-60 dB reached s\tT_max s\tDC\tverdict\n",
+    );
+    for r in &rows {
+        let _ = writeln!(table, "{}", r.line);
+    }
+    std::fs::write(&out, &table).unwrap();
+    print!("{table}");
+    let fails = rows.iter().filter(|r| !r.pass).count();
+    println!("{} cases, {} failed", rows.len(), fails);
+}
