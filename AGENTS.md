@@ -127,10 +127,11 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
 
 - **Where it stands** (2026-11-25): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
   its verification in `tests/verification.rs`), P4 built (the CLAP and VST3 shell, its host tests
-  through MXM Player). The editor is P5's, the twenty-four factory presets P6's.
+  through MXM Player), P5 built (the editor: four cards and the room display). The twenty-four
+  factory presets are P6's.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The kit
-  and MXM Player from their `main`, nice-plug from its MXM fork (`[patch.crates-io]`; the editor's
-  forks join with the editor). The two lines are **mxm-bucket-delay's device, as it is**
+  and MXM Player from their `main`, nice-plug, egui-baseview and nice-plug-egui from their MXM
+  forks (`[patch.crates-io]`). The two lines are **mxm-bucket-delay's device, as it is**
   (`mxm-bucket-delay-dsp`), so a change there changes this room too; its `test-hooks` feature (a
   noiseless twin) is taken through `[dev-dependencies]` alone.
 - **Two tiers of tests.** The fast tier builds the DSP crate and the plugin only, the loop for a
@@ -150,7 +151,7 @@ another is a broken change. CI builds and tests on all three, only when started 
 | Crate | MSRV | Why |
 |---|---|---|
 | `crates/mxm-fx-bucket-verb-dsp` | **1.87** | Its runtime dependencies are `mxm-bucket-delay-dsp` (1.87) and `mxm-dsp`; no GUI floor |
-| `plugins/mxm-fx-bucket-verb` | **1.95** | The preset system pulls in egui, and the editor (P5) will; depends on `mxm-fx-bucket-verb-dsp`, which stays at 1.87 |
+| `plugins/mxm-fx-bucket-verb` | **1.95** | Its editor pulls in egui; depends on `mxm-fx-bucket-verb-dsp`, which stays at 1.87 |
 
 ## Licensing
 
@@ -185,4 +186,4 @@ On Linux, builds go under `MXM_BUILD_ROOT` (`$MXM_BUILD_ROOT/effects/mxm-fx-buck
 |---|---|
 | [`crates/mxm-fx-bucket-verb-dsp/AGENTS.md`](crates/mxm-fx-bucket-verb-dsp/AGENTS.md) | The room: two of the delay's lines, the clocks, the matrix, the decay law, the taps, and P1's examples |
 | [`plugins/AGENTS.md`](plugins/AGENTS.md) | Shared plugin conventions: nice-plug, the init patch, presets, `process()` rules, the editor contract, and installing a bundle in a DAW |
-| [`plugins/mxm-fx-bucket-verb/AGENTS.md`](plugins/mxm-fx-bucket-verb/AGENTS.md) | Identity, thirty-two parameters, the room's targets and activity, layouts, presets, telemetry and the host tests |
+| [`plugins/mxm-fx-bucket-verb/AGENTS.md`](plugins/mxm-fx-bucket-verb/AGENTS.md) | Identity, thirty-two parameters, the room's targets and activity, layouts, presets, telemetry, the editor and the host tests |

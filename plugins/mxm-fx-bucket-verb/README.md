@@ -16,8 +16,9 @@ individual delays, the room's early reflections.
 **Size is the clock**, as it is in the delay: a bigger room is a slower sampler, so it is darker,
 noisier and grainier. There is no room size apart from a clock.
 
-**Today it is the plugin shell**: the parameters, presets and control map, with no panel of its own
-yet; a host shows its parameter list. The panel and the factory presets come next.
+**Today it is the plugin and its panel**: four cards, Room, Lines, Chip and Movement, and the room
+drawn above them, both lines' echoes on one time scale at the delays in force. The factory presets
+come next.
 
 ## The controls
 

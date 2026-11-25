@@ -5,17 +5,19 @@ Parent: [`../AGENTS.md`](../AGENTS.md)
 # Purpose
 
 The CLAP and VST3 plugin: the brief's thirty-two parameters, the two layouts, the room's activity
-reported to the host, presets, the control map and the telemetry the editor will read. The room and
+reported to the host, presets, the control map, the telemetry and the editor. The room and
 every measured constant are [`crates/mxm-fx-bucket-verb-dsp`](../../crates/mxm-fx-bucket-verb-dsp/AGENTS.md);
 the parameters, Init, presets, display and control map are
 [`docs/briefs/mxm-fx-bucket-verb.md`](../../docs/briefs/mxm-fx-bucket-verb.md), the gating document.
-P4 of ops' `plans/plan-mxm-fx-bucket-verb.md` built this shell; the editor is P5 and the factory
-presets P6. The reasoning behind each contract is in [NOTES.md](NOTES.md).
+P4 of ops' `plans/plan-mxm-fx-bucket-verb.md` built the shell and P5 the editor; the factory presets
+are P6. The reasoning behind each contract is in [NOTES.md](NOTES.md).
 
 # Ownership
 
-Owns `src/` (`lib.rs`, `params.rs`, `preset.rs`, `telemetry.rs`), `host-tests/`, `control-map.json`,
-`Cargo.toml` and `README.md`. `src/editor/` arrives at P5, `presets/` at P6.
+Owns `src/` (`lib.rs`, `params.rs`, `preset.rs`, `telemetry.rs`, `editor.rs` and `editor/`: `sections.rs`
+the cards, `display.rs` the room, `binding.rs`), `tests/` (`dragging_every_control.rs`,
+`keyboard_stress.rs`), `host-tests/`, `control-map.json`, `Cargo.toml` and `README.md`. `presets/`
+arrives at P6.
 
 # Local Contracts
 
@@ -70,7 +72,8 @@ One in → two out and two in → two out; one input feeds both lines, two feed 
 ## Telemetry
 
 The meter (`mxm_telemetry::PeakMeter`), the ring (the wet the block added, `out − (1 − Mix)·dry`,
-max-combined, reset on read) and the host's tempo, written once a block, for P5's display
+max-combined, reset on read) the host's tempo, written once a block, and the host's rate, written at activation
+(`Telemetry::sample_rate`), for the room display
 ([NOTES.md](NOTES.md#telemetry)).
 
 ## Presets
@@ -86,6 +89,25 @@ max-combined, reset on read) and the host's tempo, written once a block, for P5'
 `fx.verb_size`, Decay → `fx.verb_decay`. The brief's *Bucket verb* page waits for its roles in
 mxm-kit's standard.
 
+## The editor
+
+- **Four Effects cards, Room, Lines, Chip and Movement, in the brief's order** (`sections::TITLES`),
+  one bar-less page while they fit, and at the opening size they do
+  (`the_opening_size_is_one_page_of_four_cards_in_a_row`). The collection accent, no view bar, no
+  developer channel.
+- **`editor::REFERENCE` is the quarter-4K budget hugged** (`the_opening_size_is_the_budget_hugged`,
+  `the_panel_fits_the_editor`); **`editor::MINIMUM` is the widest card**
+  (`the_minimum_window_holds_the_widest_card`, the brief's size floor); the pages hold at 1× and 2×
+  (`the_pages_hold_at_one_and_two_times`).
+- **The room display's geometry is the DSP's**: `delays_in_force` at `Telemetry::sample_rate`, and
+  `matrix`, so display and sound cannot disagree. Its brightness is the ring, on a decibel scale; a
+  size never comes from telemetry. Off draws the marks in the rail's colour and an Off badge, and
+  moves nothing (`switching_off_does_not_move_anything`, `off_paints_its_badge`).
+- **Every parameter is drawn exactly once** (`sections::every_parameter_is_drawn_exactly_once`), and
+  the panel paints every card and control by its label at every setting and window size.
+- **Every control is dragged and every key pressed through the shipped panel**, both themes, every
+  gesture closed (`tests/`; [NOTES.md](NOTES.md#the-interaction-tests-are-the-delays-lessons)).
+
 # Work Guidance
 
 - The brief is the gating document; implement it, do not re-decide it.
@@ -97,6 +119,9 @@ mxm-kit's standard.
 export CARGO_TARGET_DIR=$MXM_BUILD_ROOT/effects/mxm-fx-bucket-verb/target   # on Linux
 cargo test -p mxm-fx-bucket-verb
 cargo clippy -p mxm-fx-bucket-verb --all-targets -- -D warnings
+# Every page, light and dark, for review -> $CARGO_TARGET_DIR/layout-tree/mxm-fx-bucket-verb/<tag>/
+MXM_PICTURES=<tag> cargo test -p mxm-fx-bucket-verb --lib tree_pictures -- --ignored
+cargo xtask bundle mxm-fx-bucket-verb && clap-validator validate "$CARGO_TARGET_DIR/bundled/mxm-fx-bucket-verb.clap"
 cargo xtask bundle mxm-fx-bucket-verb --release && clap-validator validate "$CARGO_TARGET_DIR/bundled/mxm-fx-bucket-verb.clap"
 cargo xtask fetch && cargo test -p mxm-fx-bucket-verb-host-tests
 ```

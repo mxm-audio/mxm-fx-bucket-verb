@@ -16,7 +16,7 @@
 
 use std::sync::RwLock;
 
-pub use mxm_preset::{Preset, PresetIdentity, factory};
+pub use mxm_preset::{Library, Preset, PresetIdentity, factory};
 
 use crate::params::MxmFxBucketVerbParams;
 

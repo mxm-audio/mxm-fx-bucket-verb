@@ -30,6 +30,9 @@ one the delay does not, it takes a copy, each copied file naming its source comm
   × A's, derived after each**. The clamp to the driver's range is applied to the base clock at
   `[CLOCK_MIN_HZ · max(1, 1/Ratio), CLOCK_MAX_HZ · min(1, 1/Ratio)]`, so B never needs a clamp of its
   own and nothing can break the ratio.
+- **`delays_in_force` is the clocks' arithmetic as a pure function**, for the editor's room display:
+  it runs `Room::control`'s clamps (`base_clock_range`) and the device's tap rounding, without Wobble
+  or the glide, and `the_delays_in_force_are_the_rooms` holds it to a running room.
 - **The faster line is held under `HOST_CLOCK_MULTIPLE` × the host's rate**: past it the tracking
   filters sit far above the host's Nyquist and what folds back regenerates. Measured, not derived
   ([NOTES.md](NOTES.md#a-small-room-on-a-long-chip-the-clock-is-held-under-35--the-hosts-rate)).

@@ -4,8 +4,8 @@
 //! ratio, each with its six taps, joined through a rotation from two corridors to one room. This
 //! crate is the thin CLAP and VST3 shell over it: the brief's thirty-two parameters
 //! (`docs/briefs/mxm-fx-bucket-verb.md`, §5), the two layouts, the activity contract reported to the
-//! host, presets, and the telemetry the editor (P5 of ops' `plans/plan-mxm-fx-bucket-verb.md`) will
-//! read. Not affiliated with or endorsed by Panasonic or Erica Synths.
+//! host, presets, the telemetry and the editor (`editor`, the brief's four cards and its room
+//! display). Not affiliated with or endorsed by Panasonic or Erica Synths.
 //!
 //! # The room does the work, the shell passes targets
 //!
@@ -41,6 +41,11 @@ pub const NAME: &str = plugin_name!();
 /// written under it.
 pub const CLAP_ID: &str = concat!("dk.mxm.", plugin_name!());
 
+/// The rate the room is built at before a host activates the plugin, and what the editor's display
+/// assumes until one has (`telemetry::Telemetry::sample_rate`).
+pub const DEFAULT_SAMPLE_RATE: f32 = 48_000.0;
+
+pub mod editor;
 pub mod params;
 pub mod preset;
 pub mod telemetry;
@@ -64,12 +69,16 @@ pub struct MxmFxBucketVerb {
 impl Default for MxmFxBucketVerb {
     fn default() -> Self {
         let params = Arc::new(MxmFxBucketVerbParams::default());
-        let room = Room::new(48_000.0, shape_of(&params), &controls_of(&params, None));
+        let room = Room::new(
+            DEFAULT_SAMPLE_RATE,
+            shape_of(&params),
+            &controls_of(&params, None),
+        );
         Self {
             params,
             telemetry: Telemetry::shared(),
             room,
-            sample_rate: 48_000.0,
+            sample_rate: DEFAULT_SAMPLE_RATE,
             input_channels: 1,
         }
     }
@@ -115,6 +124,8 @@ impl MxmFxBucketVerb {
         // Forget the last activation's tempo: nice-plug resets right after activating, and a
         // division resolved from a tempo the host may since have changed would seed the room.
         self.telemetry.publish_tempo(None);
+        // The display draws the delays in force, which the host's rate clamps at small Sizes.
+        self.telemetry.publish_sample_rate(sample_rate);
         self.sample_rate = sample_rate;
         self.input_channels = input_channels;
         // Allocates both lines (each `Bbd` its longest). Here, never in `process`.
@@ -241,8 +252,7 @@ impl Plugin for MxmFxBucketVerb {
     /// The room's smoothers and glides run per sample, and every transition is a fade it runs.
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    /// **No editor yet**: the panel is P5. A host shows its generic parameter list meanwhile.
-    type Editor = ();
+    type Editor = editor::MxmFxBucketVerbEditor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -251,7 +261,7 @@ impl Plugin for MxmFxBucketVerb {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        None
+        editor::create(self.params.clone(), self.telemetry.clone())
     }
 
     fn activate(
@@ -367,8 +377,14 @@ mod identity {
         assert_eq!(layouts, [(1, 2), (2, 2)]);
     }
 
+    /// What the editor says on hover speaks to the player about the sound, never about the machine
+    /// or the code (`mxm_plugin_test::hover_text`).
+    #[test]
+    fn the_editor_speaks_to_the_player() {
+        mxm_plugin_test::hover_text::speaks_to_the_player(env!("CARGO_MANIFEST_DIR"));
+    }
+
     /// What a host's plugin browser shows speaks to the player (`mxm_plugin_test::hover_text`).
-    /// The editor's own hover text joins the editor at P5.
     #[test]
     fn the_host_description_speaks_to_the_player() {
         mxm_plugin_test::hover_text::host_description_speaks_to_the_player(env!(
@@ -702,6 +718,16 @@ mod tests {
             None,
             "activation forgets the tempo"
         );
+    }
+
+    /// **Activation tells the editor the room's rate**, which clamps a small room's clocks, so the
+    /// display can draw the delays in force (`editor::display`).
+    #[test]
+    fn activation_publishes_the_rooms_rate() {
+        let mut plugin = MxmFxBucketVerb::default();
+        assert_eq!(plugin.telemetry.sample_rate(), DEFAULT_SAMPLE_RATE);
+        plugin.prepare(96_000.0, 2);
+        assert_eq!(plugin.telemetry.sample_rate(), 96_000.0);
     }
 
     /// **The ring is the wet, and the meter the output**: dark at Off, lit by a playing room.

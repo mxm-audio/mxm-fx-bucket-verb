@@ -5,8 +5,7 @@ Parent: [`../AGENTS.md`](../AGENTS.md)
 # Purpose
 
 This repository's plugin, a CLAP and a VST3: a thin nice-plug shell over the framework-free DSP crate —
-parameters, host contract, event handling and, from P5 of ops' `plans/plan-mxm-fx-bucket-verb.md`,
-an editor. It keeps the conventions every MXM plugin keeps. The full text, with the reasons, measurements and history, is mxm-kit's
+parameters, host contract, event handling and an editor. It keeps the conventions every MXM plugin keeps. The full text, with the reasons, measurements and history, is mxm-kit's
 [`docs/plugin-conventions.md`](https://github.com/mxm-audio/mxm-kit/blob/main/docs/plugin-conventions.md);
 this file is their contract, one line per rule, each linking to its section. What is true of this
 machine only lives in its own `AGENTS.md` below.
@@ -82,11 +81,11 @@ machine only lives in its own `AGENTS.md` below.
 - **Realtime** ([§](https://github.com/mxm-audio/mxm-kit/blob/main/docs/plugin-conventions.md#realtime-rules-for-process)): no allocation, locks, logging or
   I/O in `process()`; preallocate in `activate()`, clear in `reset()`; report `Tail` while releasing;
   doing nothing costs nothing. `assert_process_allocs` fires in debug builds only.
-- **Editor** (P5; until then `type Editor = ()` and a host's generic list) ([§](https://github.com/mxm-audio/mxm-kit/blob/main/docs/plugin-conventions.md#editor-contract)): a panel, never a window, and transient — DSP never
+- **Editor** ([§](https://github.com/mxm-audio/mxm-kit/blob/main/docs/plugin-conventions.md#editor-contract)): a panel, never a window, and transient — DSP never
   reads editor state. Parameter edits are bracketed gestures; telemetry is atomics. Widgets, theme,
   zoom and paging come from `mxm-ui`; every card passes the tree checks; the window is at least one
   card and the app bar wide; it opens at the quarter-4K budget, hugged. Test what the editor paints.
-- **Keyboard cursor** (P5) ([§](https://github.com/mxm-audio/mxm-kit/blob/main/docs/plugin-conventions.md#the-keyboard-cursor-runs-in-every-editor-and-each-one-owes-it-three-things)):
+- **Keyboard cursor** ([§](https://github.com/mxm-audio/mxm-kit/blob/main/docs/plugin-conventions.md#the-keyboard-cursor-runs-in-every-editor-and-each-one-owes-it-three-things)):
   `panel` takes a `navigation::State`, calls `navigation::paged` before the cards, and wraps each
   control in `navigation::at`; the window opens through `mxm_editor` (each editor is a `Panel`), whose app calls
   `shell::install`, which reads the shared keymap, so the keys are
@@ -125,4 +124,4 @@ clap-validator validate "$CARGO_TARGET_DIR/bundled/mxm-fx-bucket-verb.clap"
 
 | Doc | Scope |
 |---|---|
-| [`mxm-fx-bucket-verb/AGENTS.md`](mxm-fx-bucket-verb/AGENTS.md) | Identity, thirty-two parameters, the room's targets and activity, layouts, presets, telemetry and the host tests |
+| [`mxm-fx-bucket-verb/AGENTS.md`](mxm-fx-bucket-verb/AGENTS.md) | Identity, thirty-two parameters, the room's targets and activity, layouts, presets, telemetry, the editor and the host tests |

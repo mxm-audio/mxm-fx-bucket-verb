@@ -211,4 +211,6 @@ you set and store, not what you reach for while it plays. Roles enter the standa
 - [x] The Off state is carried by two channels, not hue.
 - [x] The owner approves this brief (P2's gate), and with it the ids, Mix's default and the control map (2026-11-25: "approved").
 - [x] The tilt's pivot settled by ear before P4: 800 Hz (the owner, 2026-11-25).
-- [ ] The size floor pinned by a test, at P5.
+- [x] The size floor pinned by a test (P5: `the_minimum_window_holds_the_widest_card`; the opening
+  size by `the_opening_size_is_the_budget_hugged`, the pages at 1× and 2× by
+  `the_pages_hold_at_one_and_two_times`).

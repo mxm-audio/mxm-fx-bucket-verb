@@ -3,7 +3,7 @@ name = "mxm-fx-bucket-verb"
 description = "An experimental stereo reverb made of two bucket brigade lines at a locked clock ratio, their twelve taps individual delays, joined through a rotation from two corridors to one room"
 version.workspace = true
 edition.workspace = true
-# The preset system pulls in egui, which declares 1.95, and the editor (P5) will too.
+# The editor pulls in egui, which declares 1.95.
 # `mxm-fx-bucket-verb-dsp` stays lower and must not be dragged up with it: the plugin depends on
 # the DSP, never the reverse.
 rust-version.workspace = true
@@ -18,16 +18,26 @@ repository.workspace = true
 crate-type = ["cdylib", "lib"]
 
 [dependencies]
+mxm-editor.workspace = true
 # `vst3` exports the VST3 as well as the CLAP (`nice_export_vst3!`); the bundler makes a `.vst3`
 # whenever the library exports one.
 nice-plug = { workspace = true, features = ["vst3"] }
+mxm-ui.workspace = true
 mxm-preset.workspace = true
 mxm-params.workspace = true
 mxm-telemetry.workspace = true
 mxm-tempo.workspace = true
+egui.workspace = true
 # The room: two of mxm-bucket-delay's lines, as this repository's own DSP crate holds them.
 mxm-fx-bucket-verb-dsp.workspace = true
 
 [dev-dependencies]
 # The collection's shared headless checks (`crates/mxm-plugin-test`).
 mxm-plugin-test.workspace = true
+# Drives the shipped panel with real pointer events, so a drag on a control exercises the gesture
+# path a paint-only test cannot reach, as mxm-bucket-delay's tests do. `wgpu` renders a frame to
+# pixels for the layout-tree review pictures (`mxm_plugin_test::tree_checks`,
+# `editor::tests::tree_pictures`), and `image` writes them. Test-only: nothing here reaches the
+# bundle.
+egui_kittest = { version = "=0.36.1", features = ["wgpu"] }
+image = { version = "=0.25.9", default-features = false, features = ["png"] }

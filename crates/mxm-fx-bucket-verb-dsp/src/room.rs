@@ -235,6 +235,52 @@ struct LineState {
     pan: Smooth,
 }
 
+/// One line's delays in force: its clock after the clamps, and the delay of each of its six taps,
+/// first to last, in seconds. The last is the line's loop delay, the one its decay gain is set from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LineDelays {
+    pub clock_hz: f64,
+    pub taps_s: [f64; TAPS],
+}
+
+/// **Both lines' delays in force**, A then B: where the clocks settle for this chip, Size, Ratio
+/// and Spread at this host rate, after the clamps the room applies (the driver's range on the base
+/// clock, and the faster line held under `HOST_CLOCK_MULTIPLE` × the host's rate), without Wobble's
+/// movement or the glide toward them.
+///
+/// **Read-only and pure**: it runs the arithmetic `Room::control` runs, through the same
+/// `base_clock_range` and the device's own tap rounding, so a display drawn from it and the sound
+/// cannot disagree (the brief, §8), and it answers while the room is Idle or Off, when
+/// [`Room::readings`] holds still.
+pub fn delays_in_force(
+    chip: Line,
+    size_s: f64,
+    ratio: f64,
+    spread: f32,
+    sample_rate: f32,
+) -> [LineDelays; 2] {
+    let ratio = 2f64.powf(ratio.max(1e-3).log2());
+    let (lo, hi) = base_clock_range(ratio, sample_rate as f64);
+    let fa = 2f64.powf(Room::base_target(chip, size_s)).clamp(lo, hi);
+    let stages = chip.tap_stages(spread.clamp(0.0, 2.0));
+    [fa, fa * ratio].map(|clock_hz| LineDelays {
+        clock_hz,
+        taps_s: stages.map(|s| stages_to_periods(s) / clock_hz),
+    })
+}
+
+/// The range the base clock, A's, is held in at this Ratio and host rate: the driver's range taken
+/// in by Ratio so B never needs a clamp of its own, and the faster line held under
+/// `HOST_CLOCK_MULTIPLE` × the host's rate.
+fn base_clock_range(ratio: f64, sample_rate: f64) -> (f64, f64) {
+    let lo = CLOCK_MIN_HZ * 1f64.max(1.0 / ratio);
+    // The faster line is also held under `HOST_CLOCK_MULTIPLE` × the host's rate: past it the
+    // tracking filters sit far above the host's Nyquist, the line's output is sampled with energy
+    // there, and what folds back regenerates (P1: the MN3011 at 8 ms never decayed).
+    let hi = CLOCK_MAX_HZ.min(HOST_CLOCK_MULTIPLE * sample_rate) * 1f64.min(1.0 / ratio);
+    (lo, hi.max(lo))
+}
+
 /// What one line hands the room after a sample, for tests and examples.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LineReading {
@@ -514,12 +560,8 @@ impl Room {
         self.wobble_phase = (self.wobble_phase
             + c.wobble_rate_hz.max(0.0) as f64 * CONTROL_EVERY as f64 / sr)
             .fract();
-        let lo = CLOCK_MIN_HZ * 1f64.max(1.0 / ratio);
-        // The faster line is also held under `HOST_CLOCK_MULTIPLE` × the host's rate: past it the
-        // tracking filters sit far above the host's Nyquist, the line's output is sampled with
-        // energy there, and what folds back regenerates (P1: the MN3011 at 8 ms never decayed).
-        let hi = CLOCK_MAX_HZ.min(HOST_CLOCK_MULTIPLE * sr) * 1f64.min(1.0 / ratio);
-        let fa = 2f64.powf(base_log2).clamp(lo, hi.max(lo));
+        let (lo, hi) = base_clock_range(ratio, sr);
+        let fa = 2f64.powf(base_log2).clamp(lo, hi);
         let clocks = [fa, fa * ratio];
 
         let decay_s = self.decay_log.next(c.decay_s.max(0.05).ln()).exp();
@@ -736,6 +778,74 @@ mod tests {
             assert!((b.clock_hz / a.clock_hz - ratio).abs() < 1e-9, "{ratio}");
             assert!((a.loop_s - 0.050).abs() < 1e-4, "{}", a.loop_s);
         }
+    }
+
+    /// **The delays in force are the room's own**: at every chip, across Size, Ratio and Spread,
+    /// and where the clamps bind (a small room held under 3.5 × the host's rate, a long ratio held
+    /// at the driver's floor), the pure function names the clocks and loop delays a running room
+    /// reports, and each tap's delay is its stages rounded to clock periods as the device rounds
+    /// them.
+    #[test]
+    fn the_delays_in_force_are_the_rooms() {
+        for chip in [Line::S1024, Line::S3328, Line::S4096] {
+            for (size_s, ratio) in [
+                (0.050, PHI),
+                (0.005, PHI),
+                (0.005, 4.0),
+                (0.250, 0.25),
+                (0.250, 4.0),
+                (0.020, 1.5),
+            ] {
+                for spread in [0.0, 1.0, 2.0] {
+                    for rate in [44_100.0, 48_000.0, 96_000.0] {
+                        let c = Controls {
+                            size_s,
+                            ratio,
+                            spread,
+                            ..Controls::default()
+                        };
+                        let mut room = Room::new(
+                            rate,
+                            Shape {
+                                chip,
+                                ..Shape::default()
+                            },
+                            &c,
+                        );
+                        room.process(0.1, 0.1, true);
+                        let read = room.readings();
+                        let delays = delays_in_force(chip, size_s, ratio, spread, rate);
+                        let stages = chip.tap_stages(spread);
+                        for line in 0..2 {
+                            let what = format!("{chip:?} {size_s} s ×{ratio} {spread} {rate} Hz");
+                            let d = delays[line];
+                            assert_eq!(d.clock_hz, read[line].clock_hz, "{what}: clock {line}");
+                            assert_eq!(d.taps_s[TAPS - 1], read[line].loop_s, "{what}: loop");
+                            // Where an impulse arrives through the running line
+                            // (`tests/verification.rs`, `the_delay_law_holds_per_tap_at_every_rate`).
+                            for (t, (&tap_s, &s)) in d.taps_s.iter().zip(&stages).enumerate() {
+                                let periods = s.div_ceil(STAGES_PER_CLOCK_PERIOD).max(1);
+                                assert!(
+                                    (tap_s - periods as f64 / d.clock_hz).abs() < 1e-15,
+                                    "{what}: tap {t}"
+                                );
+                            }
+                        }
+                        // Where it binds, the clamp is the room's: A's loop is not the knob.
+                        let host_bound = HOST_CLOCK_MULTIPLE * rate as f64;
+                        let fastest = delays[0].clock_hz.max(delays[1].clock_hz);
+                        assert!(fastest <= host_bound.min(CLOCK_MAX_HZ) * (1.0 + 1e-12));
+                        let slowest = delays[0].clock_hz.min(delays[1].clock_hz);
+                        assert!(slowest >= CLOCK_MIN_HZ * (1.0 - 1e-12));
+                    }
+                }
+            }
+        }
+        // The two clamps named in the brief, §5 (Size): a 5 ms room on the 3328 at Ratio φ and
+        // 48 kHz is held near 16 ms, its faster line at 3.5 × the host's rate.
+        let [a, b] = delays_in_force(Line::S3328, 0.005, PHI, 1.0, 48_000.0);
+        assert!((a.taps_s[TAPS - 1] - 0.016).abs() < 2e-4, "{a:?}");
+        assert!((b.clock_hz - 3.5 * 48_000.0).abs() < 1e-6, "{b:?}");
     }
 
     #[test]

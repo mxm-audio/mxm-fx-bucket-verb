@@ -11,11 +11,10 @@ not covered by that licence; see `TRADEMARKS.md`.
 - [mxm-kit](https://github.com/mxm-audio/mxm-kit) — MIT.
 - nice-plug ([mxm-audio/nice-plug](https://github.com/mxm-audio/nice-plug)) — ISC, Copyright (c)
   2022-2024 Robbert van der Helm.
+- egui, egui-baseview and their dependencies — MIT or Apache-2.0.
 - The VST3 bindings, the `vst3` crate — MIT or Apache-2.0, generated from Steinberg's VST 3 SDK
   3.8.0, which is MIT: Copyright (c) 2025, Steinberg Media Technologies GmbH, its notice below.
-
-The plugin has no editor yet: egui, egui-baseview and the Inter typeface `mxm-ui` embeds join its
-builds with the editor, and this notice with them, as mxm-bucket-delay's lists them.
+- The Inter typeface, embedded by `mxm-ui` — SIL Open Font License 1.1.
 
 Its tests and examples also use [mxm-classic-verb](https://github.com/mxm-audio/mxm-classic-verb)'s
 `mxm-classic-verb-fit` (GPL-3.0-or-later), and its host tests

@@ -17,16 +17,18 @@ between them differs from one by a few percent of the travel.
 clamp to the driver's range and to `HOST_CLOCK_MULTIPLE` × the host's rate depends on Ratio and the
 host's rate, and is the DSP's (`Room::control`), not public as a window. A division the chip cannot
 reach is clamped by the room, which stops the clock there, as Size free does (the brief, §5, Size):
-the delay in force is then not the division, and the display (P5) shows the delay in force. A
+the delay in force is then not the division, and the room display shows the delay in force. A
 reachable window like the delay's `time_bounds` needs the DSP to expose its clamp.
 
 ## Telemetry
 
 The ring is `out − (1 − Mix)·dry` with Mix the **target**: the room smooths Mix itself and does not
 publish its smoothed value, so while Mix moves (about 20 ms) the ring is off by the difference. It
-is a display's brightness; at Off and Idle it is exactly zero. The display's geometry, the delays in
-force after the clamps, is the editor's to read from the DSP (P5); `Room::readings` holds the clocks
-of the last sample the room ran.
+is a display's brightness; at Off and Idle it is exactly zero. The display's geometry is not telemetry:
+it is the delays in force after the clamps, from the DSP's pure `delays_in_force` at the rate
+activation published (`Telemetry::sample_rate`), because `Room::readings` holds the clocks of the
+last sample the room ran and so holds still while it is Idle or Off, which is when somebody is
+looking at the panel rather than playing.
 
 ## The empty factory bank
 
@@ -55,8 +57,17 @@ revisions look for bundles in the checkout's `target/` rather than the build fol
 matching harness both use the build folder. The delay's device and the classic verb's analyser stay
 at the commits the DSP crate was measured on.
 
-## The editor's forks
+## The room display's axis
 
-egui-baseview and nice-plug-egui are not patched until the editor uses them: an unused patch is
-listed under `[[patch.unused]]` in `Cargo.lock`, which is also how a fork silently dropped by a newer
-upstream looks, and `ws status` warns on it.
+The axis runs from nought to the longest delay the controls reach (`MAX_SIZE_S / MIN_RATIO`), warped
+by `asinh(t / 10 ms)`: linear below the knee, logarithmic above it. A linear axis over a second puts
+Init's two lines, 50 and 31 ms, in its first twentieth; a logarithmic one has no nought, so a lane
+could not show a line's length. It never rescales, so Size moving both lanes together reads as one
+clock, as the brief's §8 asks.
+
+## The interaction tests are the delay's lessons
+
+`tests/dragging_every_control.rs` and `tests/keyboard_stress.rs` are mxm-bucket-delay's, ported: a
+host vanished while that editor's faders were dragged (2026-09-06) and while its keyboard cursor was
+used (2026-09-23), which is how a panic inside an editor looks from outside. Painting every setting
+cannot reach the gesture path; a pointer and every key the cursor answers to can.

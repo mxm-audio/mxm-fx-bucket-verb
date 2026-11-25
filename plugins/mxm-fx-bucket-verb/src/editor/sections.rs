@@ -1,0 +1,597 @@
+//! The four cards, and the sentence each control's tooltip carries.
+//!
+//! [`all_parameters`] binds `MxmFxBucketVerbParams::all_parameters`, the one list presets walk, so a
+//! parameter cannot be in a preset and missing from the panel or the reverse
+//! (`every_parameter_is_bound_exactly_once`).
+//!
+//! # Four cards, following the signal
+//!
+//! The brief's §4: **Room** (the clock, the matrix and the decay, with the room display), **Lines**
+//! (each line's six taps, its Level and Pan, and Spread), **Chip** (what the part does to the
+//! signal), **Movement** (Wobble, its Rate, and Mix). All four are Effects cards on the shared
+//! paging renderer, one bar-less page while they fit (§6). The card titles are the brief's; what a
+//! player reads on hover is in the descriptions below.
+//!
+//! # The paging renderer gives every card a top-down body
+//!
+//! As mxm-bucket-delay's editor learned: a card's body is a `mxm_ui::tree`, described once in
+//! [`card`] and drawn leaf by leaf in [`paint`], never a hand-rolled horizontal layout.
+
+use std::collections::HashMap;
+
+use egui::{Rect, Ui};
+use mxm_ui::control::Size;
+use mxm_ui::theme::Tokens;
+use mxm_ui::tree::{self, Font, Height, Kind, Node, Share};
+use nice_plug::prelude::ParamSetter;
+
+use super::binding::{Bound, segmented};
+use super::display;
+use crate::params::MxmFxBucketVerbParams;
+use crate::telemetry::Telemetry;
+
+/// The knobs a player reaches for most (the brief, §2: Size, Decay, Couple, Ratio and Mix) take
+/// the primary tier; the rest the standard one. One diameter either way (`mxm_ui::control::Size`).
+const PRIMARY: Size = Size::Primary;
+const SECONDARY: Size = Size::Standard;
+
+/// The cards' titles, in signal order (the brief, §4).
+pub const TITLES: [&str; 4] = ["Room", "Lines", "Chip", "Movement"];
+
+/// The parameters drawn bipolar, whose rest is the centre: the trimmer, the tilt and the pans.
+const BIPOLAR: [&str; 4] = ["bias", "tone", "a_pan", "b_pan"];
+
+/// The sentence each control's tooltip carries (design system §7.1): **only the plugin has them**,
+/// since CLAP carries no such field.
+fn description(id: &str) -> &'static str {
+    match id {
+        "size" => {
+            "How big the room is: both lines' lengths together. Bigger rooms are darker, noisier and grainier, and turning it bends the pitch."
+        }
+        "size_sync" | "rate_sync" => super::binding::SYNC_DESCRIPTION,
+        "ratio" => {
+            "How the two lines' lengths compare. At φ their echoes rarely meet; at simple ratios they meet often and ring."
+        }
+        "couple" => {
+            "Joins the two lines: at zero two separate echoes, at the top one room whose echoes feed each other."
+        }
+        "sign" => "Whether the room's echoes cancel where they meet, or pile up and ring.",
+        "decay" => "How long the room rings before it dies away.",
+        "chip" => {
+            "Which delay line both sides use: its length, hiss, brightness and grit together."
+        }
+        "filter" => "How the echoes' tone follows the room's size.",
+        "bias" => "Centred, the room is cleanest; either way it gets grittier.",
+        "spread" => "Spreads each line's earlier echoes out, or bunches them onto its last.",
+        "tone" => "Tilts the sound going into the room: darker to the left, brighter to the right.",
+        "drive" => {
+            "Pushes the sound harder into the lines: more grit and less hiss, at the same level."
+        }
+        "wobble" => "How much the room's length wobbles: smoother at a little, seasick at a lot.",
+        "rate" => "How fast the room's length wobbles.",
+        "mix" => "The balance of the dry sound and the room; at zero the effect is off.",
+        "a_tap1" | "b_tap1" => "The line's first echo, the earliest reflection.",
+        "a_tap2" | "b_tap2" => "The line's second echo.",
+        "a_tap3" | "b_tap3" => "The line's third echo.",
+        "a_tap4" | "b_tap4" => "The line's fourth echo.",
+        "a_tap5" | "b_tap5" => "The line's fifth echo.",
+        "a_tap6" | "b_tap6" => {
+            "The line's last echo, at its whole length; on its own, the plain room."
+        }
+        "a_level" => "How loud line A is in the room's sound.",
+        "b_level" => "How loud line B is in the room's sound.",
+        "a_pan" => "Where line A sits, from left to right.",
+        "b_pan" => "Where line B sits, from left to right.",
+        _ => unreachable!("`{id}` has no description"),
+    }
+}
+
+/// What each option of a stepped control does, one sentence per cell in the parameter's own order
+/// (design system §7.3; the owner, 2026-09-27: the cells of a row do not share one sentence).
+fn details_of(id: &str) -> &'static [&'static str] {
+    match id {
+        "sign" => &[
+            "The echoes cancel where they meet, so the tail dies away evenly.",
+            "The echoes pile up where they meet: a metallic ring, on purpose.",
+        ],
+        "chip" => &[
+            "The shortest line: at any size the darkest and grainiest room.",
+            "The middle line, the cleanest: a clear room.",
+            "The longest line: at any size the brightest room, with a little more grit.",
+        ],
+        "filter" => &[
+            "The tone follows the room's size, so small rooms stay bright.",
+            "A fixed dark tone whose treble dies within a few echoes.",
+        ],
+        _ => &[],
+    }
+}
+
+/// What a control paints where its card already says the rest (design system §7.1): a tap its
+/// number, a line's Level and Pan their short names. Everything else paints its own name.
+fn label(id: &str) -> Option<&'static str> {
+    let (line, rest) = id.split_once('_')?;
+    if !matches!(line, "a" | "b") {
+        return None;
+    }
+    match rest {
+        "tap1" => Some("1"),
+        "tap2" => Some("2"),
+        "tap3" => Some("3"),
+        "tap4" => Some("4"),
+        "tap5" => Some("5"),
+        "tap6" => Some("6"),
+        "level" => Some("Level"),
+        "pan" => Some("Pan"),
+        _ => None,
+    }
+}
+
+/// Every parameter, in declaration order, with the sentence its tooltip carries: the one list,
+/// bound.
+pub fn all_parameters(params: &MxmFxBucketVerbParams) -> Vec<Bound<'_>> {
+    params
+        .all_parameters()
+        .into_iter()
+        .map(|(id, param)| {
+            let bound = Bound::new(id, param, description(id));
+            let bound = match label(id) {
+                Some(painted) => bound.labelled(painted),
+                None => bound,
+            };
+            if BIPOLAR.contains(&id) {
+                bound.bipolar()
+            } else {
+                bound
+            }
+        })
+        .collect()
+}
+
+fn binding_for<'a>(id: &str, params: &'a MxmFxBucketVerbParams) -> Bound<'a> {
+    all_parameters(params)
+        .into_iter()
+        .find(|b| b.id == id)
+        .expect("every drawn control is a bound parameter")
+}
+
+/// What a leaf of this editor's cards draws. Hashed by what it names, which keeps its widget ids
+/// stable when a card is re-paged.
+#[derive(Clone, Debug, Hash)]
+pub enum Leaf {
+    Knob(&'static str, Size),
+    /// A stepped parameter's segmented switch, beside a knob of this size or on its own line.
+    Switch(&'static str, Option<Size>),
+    /// A control's tempo sync, the quarter note beside it.
+    Picture(&'static str),
+    /// A line's letter at the head of its row on the Lines card: 0 is A, 1 is B.
+    LineName(usize),
+    /// The room display (the brief, §8).
+    Room,
+}
+
+/// The letter each line is known by, on the Lines card and in the display.
+pub const LINE_NAMES: [&str; 2] = ["A", "B"];
+
+/// A segmented switch's cells: every option of the stepped parameter, as its own formatted text, so
+/// a host's list and the switch cannot disagree.
+fn options(params: &MxmFxBucketVerbParams, id: &str) -> Vec<String> {
+    let param = binding_for(id, params).param;
+    let last = param
+        .steps()
+        .unwrap_or_else(|| unreachable!("`{id}` is not a switch"));
+    (0..=last)
+        .map(|option| param.format(option as f32 / last as f32))
+        .collect()
+}
+
+/// The ladder of the control `id`, if it has a tempo sync.
+fn ladder_of(id: &str) -> Option<mxm_tempo::Ladder> {
+    match id {
+        "size" => Some(crate::params::SIZE_SYNC),
+        "rate" => Some(crate::params::RATE_SYNC),
+        _ => None,
+    }
+}
+
+/// A knob in a column `column` wide. A syncable control's column holds its free readings and its
+/// divisions.
+fn knob(params: &MxmFxBucketVerbParams, id: &'static str, size: Size, column: f32) -> Node<Leaf> {
+    let bound = binding_for(id, params);
+    let param = bound.param;
+    let widest = match ladder_of(id) {
+        Some(ladder) => super::binding::synced_widest(param, ladder.span),
+        None => mxm_ui::control::widest_value(|n| param.format(n as f32)),
+    };
+    tree::leaf(
+        Leaf::Knob(id, size),
+        Kind::Knob {
+            name: bound.painted().to_owned(),
+            widest,
+            size,
+            column,
+        },
+    )
+}
+
+/// Knobs of one size in the collection's knob row.
+fn knobs(ui: &Ui, params: &MxmFxBucketVerbParams, ids: &[&'static str], size: Size) -> Node<Leaf> {
+    tree::knob_row(
+        ui,
+        ids.iter()
+            .map(|&id| (size, knob(params, id, size, 0.0)))
+            .collect(),
+    )
+}
+
+/// **The division a synced knob reads**, or `None` for its free value: sync off, or no tempo. Both
+/// ladders span their knob's own range (`params::SIZE_SYNC`, `params::RATE_SYNC`).
+fn shown_division(
+    params: &MxmFxBucketVerbParams,
+    id: &str,
+    tempo: Option<f64>,
+) -> Option<mxm_tempo::Division> {
+    use nice_plug::prelude::Param as _;
+    let (on, ladder, param) = match id {
+        "size" => (
+            params.size_sync.value(),
+            crate::params::SIZE_SYNC,
+            &params.size,
+        ),
+        "rate" => (
+            params.rate_sync.value(),
+            crate::params::RATE_SYNC,
+            &params.rate,
+        ),
+        _ => return None,
+    };
+    if !on {
+        return None;
+    }
+    ladder.shown(
+        param.unmodulated_normalized_value(),
+        tempo,
+        f64::from(param.preview_plain(0.0)),
+        f64::from(param.preview_plain(1.0)),
+    )
+}
+
+/// A segmented switch, its painted label the parameter's name.
+fn switch(params: &MxmFxBucketVerbParams, id: &'static str, beside: Option<Size>) -> Node<Leaf> {
+    tree::leaf(
+        Leaf::Switch(id, beside),
+        Kind::Segmented {
+            label: binding_for(id, params).param.name().to_owned(),
+            options: options(params, id),
+            beside,
+        },
+    )
+}
+
+/// One line's row on the Lines card: its letter on the knobs' circle line, its six taps, then its
+/// Level and Pan.
+fn line_row(ui: &Ui, params: &MxmFxBucketVerbParams, line: usize) -> Node<Leaf> {
+    let ids: [[&'static str; 8]; 2] = [
+        [
+            "a_tap1", "a_tap2", "a_tap3", "a_tap4", "a_tap5", "a_tap6", "a_level", "a_pan",
+        ],
+        [
+            "b_tap1", "b_tap2", "b_tap3", "b_tap4", "b_tap5", "b_tap6", "b_level", "b_pan",
+        ],
+    ];
+    let (taps, place) = ids[line].split_at(6);
+    tree::row(vec![
+        tree::beside_knob(
+            SECONDARY,
+            tree::leaf(
+                Leaf::LineName(line),
+                Kind::Text {
+                    text: LINE_NAMES[line].to_owned(),
+                    font: Font::Heading,
+                    flow: tree::Flow::Line,
+                },
+            ),
+        ),
+        knobs(ui, params, taps, SECONDARY),
+        knobs(ui, params, place, SECONDARY),
+    ])
+}
+
+/// Card `index`'s body, as a tree: described once, and that one description is both measured, the
+/// card's floor and height, and drawn, leaf by leaf, through the bindings ([`paint`]). Nothing in it
+/// follows telemetry: a synced knob's column already holds every division it can read, and the
+/// display states its own size.
+pub fn card(ui: &Ui, index: usize, params: &MxmFxBucketVerbParams) -> Node<Leaf> {
+    let gap = ui.spacing().item_spacing.x;
+    let wide = mxm_ui::control::knob_column(PRIMARY);
+    match index {
+        // Room: the display over the four controls that make the room, Size with its tempo sync
+        // beside it, then Sign.
+        0 => tree::stack(vec![
+            tree::leaf(
+                Leaf::Room,
+                Kind::Custom {
+                    min_width: display::MIN_WIDTH,
+                    height: Height::Fixed(display::HEIGHT),
+                    fills: true,
+                },
+            ),
+            tree::row_gap(
+                gap,
+                vec![
+                    knob(params, "size", PRIMARY, wide),
+                    tree::switch_beside_knob(
+                        PRIMARY,
+                        tree::leaf(Leaf::Picture("size_sync"), Kind::SyncToggle),
+                    ),
+                    knobs(ui, params, &["ratio", "couple", "decay"], PRIMARY),
+                ],
+            ),
+            switch(params, "sign", None),
+        ]),
+        // Lines: each line's row, A over B, then Spread, which stretches both.
+        1 => tree::stack(vec![
+            line_row(ui, params, 0),
+            line_row(ui, params, 1),
+            knobs(ui, params, &["spread"], SECONDARY),
+        ]),
+        // Chip: the part and its filters, one cell width so they read as a pair, then what the
+        // circuit around it does to the signal.
+        2 => tree::stack(vec![
+            tree::share(
+                Share::Cells,
+                tree::stack(vec![
+                    switch(params, "chip", None),
+                    switch(params, "filter", None),
+                ]),
+            ),
+            knobs(ui, params, &["bias", "drive", "tone"], SECONDARY),
+        ]),
+        // Movement: Wobble and its Rate, with Rate's tempo sync beside it, then Mix.
+        _ => tree::stack(vec![
+            tree::row_gap(
+                gap,
+                vec![
+                    knobs(ui, params, &["wobble", "rate"], SECONDARY),
+                    tree::switch_beside_knob(
+                        SECONDARY,
+                        tree::leaf(Leaf::Picture("rate_sync"), Kind::SyncToggle),
+                    ),
+                ],
+            ),
+            knobs(ui, params, &["mix"], PRIMARY),
+        ]),
+    }
+}
+
+/// The authored cards, each floor computed from its tree in `ui`'s fonts. Also what the keyboard
+/// cursor is given: `mxm_ui::navigation::paged` reads the plan's own order from the last frame's
+/// report and falls back to these before one exists.
+pub fn page_items(ui: &Ui, params: &MxmFxBucketVerbParams) -> Vec<mxm_ui::paging::Item<'static>> {
+    use mxm_ui::paging::{Category, Item, Key};
+    TITLES
+        .iter()
+        .enumerate()
+        .map(|(index, title)| {
+            let floor = tree::card_floor(ui, title, &card(ui, index, params));
+            Item {
+                key: Key(index as u64),
+                // As wide as its controls and no wider.
+                card: mxm_ui::flow::Card::new(title, floor).capped(floor),
+                category: Category::Effects,
+                kind: title,
+            }
+        })
+        .collect()
+}
+
+/// Everything a leaf draws with, and the telemetry read once before the frame
+/// (mxm-kit's `docs/plugin-conventions.md`, *Editor contract*: destructive telemetry is read once).
+pub struct Live<'a, 'b> {
+    pub params: &'a MxmFxBucketVerbParams,
+    pub setter: &'a ParamSetter<'b>,
+    pub text_entry: &'a mut HashMap<&'static str, Option<String>>,
+    /// The paths' brightness: the wet the audio thread added since the last frame.
+    pub ring: f32,
+    /// The host tempo in force: a synced knob reads its division with one and its free value
+    /// without, and the display draws the Size in force.
+    pub tempo: Option<f64>,
+    /// The rate the room runs at, which clamps the clocks of a small room.
+    pub sample_rate: f32,
+}
+
+/// Draws one leaf, in the `Ui` the tree bounded to `rect`, through the bindings, so the controls,
+/// their gestures and their names are exactly the binding's.
+pub fn paint(ui: &mut Ui, tokens: &Tokens, leaf: &Leaf, rect: Rect, live: &mut Live<'_, '_>) {
+    let params = live.params;
+    match *leaf {
+        // Synced, a knob reads the division in force; the host still reads its value.
+        Leaf::Knob(id, size) => {
+            let bound = binding_for(id, params);
+            match shown_division(params, id, live.tempo) {
+                Some(division) => bound.knob_with_reading(
+                    ui,
+                    tokens,
+                    live.setter,
+                    size,
+                    rect.width(),
+                    live.text_entry,
+                    division.label(),
+                ),
+                None => bound.knob(ui, tokens, live.setter, size, rect.width(), live.text_entry),
+            }
+        }
+        Leaf::Switch(id, beside) => {
+            let bound = binding_for(id, params);
+            let labels = options(params, id);
+            let options: Vec<&str> = labels.iter().map(String::as_str).collect();
+            segmented(
+                ui,
+                tokens,
+                id,
+                bound.param,
+                &options,
+                beside,
+                details_of(id),
+                live.setter,
+            );
+        }
+        Leaf::Picture(id) => {
+            super::binding::sync_picture(ui, tokens, id, binding_for(id, params).param, live.setter)
+        }
+        Leaf::LineName(line) => {
+            ui.painter().text(
+                rect.left_top(),
+                egui::Align2::LEFT_TOP,
+                LINE_NAMES[line],
+                tree::font_id(ui, Font::Heading),
+                tokens.text_secondary,
+            );
+        }
+        Leaf::Room => display::room(
+            ui,
+            tokens,
+            params,
+            &display::Feed {
+                ring: live.ring,
+                tempo: live.tempo,
+                sample_rate: live.sample_rate,
+            },
+        ),
+    }
+}
+
+/// The whole view: four cards in wrapping rows, in signal order. Returns the bottom of what the
+/// flow drew.
+pub fn cards(
+    ui: &mut Ui,
+    tokens: &Tokens,
+    params: &MxmFxBucketVerbParams,
+    telemetry: &Telemetry,
+    setter: &ParamSetter<'_>,
+    text_entry: &mut HashMap<&'static str, Option<String>>,
+) -> f32 {
+    let items = page_items(ui, params);
+    let text_editing = text_entry.values().any(Option::is_some);
+    let mut live = Live {
+        params,
+        setter,
+        text_entry,
+        // Read once, before anything is drawn: the ring is cleared by reading it.
+        ring: telemetry.take_ring(),
+        tempo: telemetry.tempo(),
+        sample_rate: telemetry.sample_rate(),
+    };
+    let report = mxm_ui::paging::editor::show(
+        ui,
+        tokens,
+        &items,
+        &[],
+        text_editing,
+        &mut |ui, index| card(ui, index, params),
+        &mut |ui, _, leaf, rect| paint(ui, tokens, leaf, rect, &mut live),
+    );
+
+    // **Measured from the cards the flow drew**, not from `ui.min_rect()` alone: the flow lays out
+    // through taffy, whose children do not necessarily extend the parent's rect.
+    report
+        .visible
+        .iter()
+        .map(|(_, rect)| rect.bottom())
+        .fold(ui.min_rect().bottom(), f32::max)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nice_plug::prelude::Params;
+
+    /// Every parameter is bound exactly once. One missing from here falls silently out of the panel
+    /// and the keyboard's reach.
+    #[test]
+    fn every_parameter_is_bound_exactly_once() {
+        let params = MxmFxBucketVerbParams::default();
+        let bound: Vec<&str> = all_parameters(&params).iter().map(|b| b.id).collect();
+        for (id, _, _) in params.param_map() {
+            assert!(
+                bound.contains(&id.as_str()),
+                "{id} is not bound to a control"
+            );
+        }
+        assert_eq!(
+            bound.len(),
+            params.param_map().len(),
+            "a control is bound that is not a parameter"
+        );
+        for (i, id) in bound.iter().enumerate() {
+            assert!(!bound[i + 1..].contains(id), "{id} is bound twice");
+        }
+    }
+
+    /// **Every parameter is drawn exactly once**: each card's leaves, all four together, name every
+    /// parameter once, so nothing bound is left off the panel and nothing is drawn twice.
+    #[test]
+    fn every_parameter_is_drawn_exactly_once() {
+        let params = MxmFxBucketVerbParams::default();
+        let ctx = egui::Context::default();
+        let mut drawn: Vec<&'static str> = Vec::new();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            for index in 0..TITLES.len() {
+                for leaf in card(ui, index, &params).keys() {
+                    match leaf {
+                        Leaf::Knob(id, _) | Leaf::Switch(id, _) | Leaf::Picture(id) => {
+                            drawn.push(*id)
+                        }
+                        Leaf::LineName(_) | Leaf::Room => {}
+                    }
+                }
+            }
+        });
+        // A first frame uploads the font atlas; a test has no renderer to hand it to.
+        output.textures_delta.clear();
+        let mut want: Vec<&str> = all_parameters(&params).iter().map(|b| b.id).collect();
+        want.sort_unstable();
+        drawn.sort_unstable();
+        assert_eq!(drawn, want);
+    }
+
+    /// Every binding carries a sentence, because design system §7.1 requires one in every tooltip
+    /// and CLAP has no field a host could supply it from; every stepped one a sentence per option.
+    #[test]
+    fn every_binding_carries_a_description() {
+        let params = MxmFxBucketVerbParams::default();
+        for bound in all_parameters(&params) {
+            assert!(
+                bound.description.len() > 20 && bound.description.ends_with('.'),
+                "{} has no usable description",
+                bound.id
+            );
+            if let Some(last) = bound.param.steps()
+                && last > 1
+            {
+                assert_eq!(
+                    details_of(bound.id).len(),
+                    last + 1,
+                    "{} needs a sentence per option",
+                    bound.id
+                );
+            }
+        }
+        for id in ["sign", "chip", "filter"] {
+            assert_eq!(details_of(id).len(), options(&params, id).len(), "{id}");
+        }
+    }
+
+    /// The bipolar controls are the ones whose rest is the centre: a half-filled arc would read as
+    /// "half on" where it means "centred".
+    #[test]
+    fn the_centred_controls_are_drawn_bipolar() {
+        let params = MxmFxBucketVerbParams::default();
+        let bipolar: Vec<&str> = all_parameters(&params)
+            .iter()
+            .filter(|b| b.bipolar)
+            .map(|b| b.id)
+            .collect();
+        assert_eq!(bipolar, BIPOLAR);
+    }
+}

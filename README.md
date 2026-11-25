@@ -10,7 +10,7 @@ Part of the MXM collection: every instrument, effect and tool lives in its own r
 [github.com/mxm-audio](https://github.com/mxm-audio), built on
 [mxm-kit](https://github.com/mxm-audio/mxm-kit). **In development:** the room's DSP crate and the
 CLAP and VST3 plugin around it, [`plugins/mxm-fx-bucket-verb`](plugins/mxm-fx-bucket-verb/README.md),
-which has no panel of its own yet; the panel and the factory presets come next.
+with its panel; the factory presets come next.
 
 ## Credit
 

@@ -25,16 +25,19 @@ repository = "https://github.com/mxm-audio/mxm-fx-bucket-verb"
 [workspace.dependencies]
 # Every mxm-audio dependency follows its repository's main; Cargo.lock pins the commit. Crates.io
 # packages are pinned exactly.
+egui = "=0.36.1"
 mxm-fx-bucket-verb-dsp = { path = "crates/mxm-fx-bucket-verb-dsp" }
 # The two lines are mxm-bucket-delay's device, as it is.
 mxm-bucket-delay-dsp = { git = "https://github.com/mxm-audio/mxm-bucket-delay", branch = "main" }
 mxm-dsp = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-editor = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-rng = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-params = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-plugin-test = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-preset = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-telemetry = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-tempo = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-ui = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-xtask = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-player = { git = "https://github.com/mxm-audio/mxm-player", branch = "main" }
 mxm-player-harness = { git = "https://github.com/mxm-audio/mxm-player", branch = "main" }
@@ -58,9 +61,11 @@ inherits = "release"
 debug = true
 strip = "none"
 
-# nice-plug as published, plus the patches in its fork's PATCHES.md, as every MXM repository that
-# builds a plugin patches it. The editor's forks, egui-baseview and nice-plug-egui, join with the
-# editor (P5): a patch nothing in the graph uses is listed as unused in Cargo.lock, which is how a
-# fork silently dropped by a newer upstream looks too (`ws status` warns on it).
+# nice-plug, egui-baseview and nice-plug-egui as published, plus the patches in each fork's
+# PATCHES.md, as every MXM repository that builds a plugin patches them. A patch the graph does not
+# use is listed as unused in Cargo.lock, which is how a fork silently dropped by a newer upstream
+# looks (`ws status` warns on it).
 [patch.crates-io]
 nice-plug = { git = "https://github.com/mxm-audio/nice-plug", branch = "main" }
+egui-baseview = { git = "https://github.com/mxm-audio/egui-baseview", branch = "main" }
+nice-plug-egui = { git = "https://github.com/mxm-audio/nice-plug-egui", branch = "main" }

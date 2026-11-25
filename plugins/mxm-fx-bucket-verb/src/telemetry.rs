@@ -11,13 +11,20 @@
 //! # The ring is what the room display is lit by
 //!
 //! The brief's §8: the lines' paths brighten with **the wet the audio thread added**, the output
-//! against the dry the crossfade left, so a room that has parked goes dark. The editor that reads it
-//! is P5's; the channel is here from the shell on.
+//! against the dry the crossfade left, so a room that has parked goes dark (`editor::display`).
 //!
 //! # The tempo
 //!
 //! Size and Rate select a division while their syncs follow the host, and the panel has to name it.
 //! A tempo reaches a plugin only inside `process`, so it comes through here.
+//!
+//! # The host's rate
+//!
+//! The room holds its faster line under a multiple of the host's rate, so the delays in force at a
+//! small Size depend on it, and the display draws the delays in force
+//! (`mxm_fx_bucket_verb_dsp::delays_in_force`). Written at activation; until one,
+//! [`crate::DEFAULT_SAMPLE_RATE`], the rate the plugin builds its room at. A geometry, never a size:
+//! the display's own size is a constant beside its drawing.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -32,6 +39,8 @@ pub struct Telemetry {
     /// The host's tempo, or none. **Not a meter**: overwritten each block and never cleared on
     /// read, because the editor wants the tempo in force.
     tempo: mxm_tempo::TempoCell,
+    /// The rate the room runs at, in hertz, as `f32` bits: overwritten at activation, never cleared.
+    sample_rate: AtomicU32,
 }
 
 impl Default for Telemetry {
@@ -46,6 +55,7 @@ impl Telemetry {
             meter: mxm_telemetry::PeakMeter::new(),
             ring: AtomicU32::new(0),
             tempo: mxm_tempo::TempoCell::new(),
+            sample_rate: AtomicU32::new(crate::DEFAULT_SAMPLE_RATE.to_bits()),
         }
     }
 
@@ -88,6 +98,19 @@ impl Telemetry {
     pub fn tempo(&self) -> Option<f64> {
         self.tempo.get()
     }
+
+    /// The rate the room was activated at. A rate that is not a positive number is not one.
+    pub fn publish_sample_rate(&self, hz: f32) {
+        if hz.is_finite() && hz > 0.0 {
+            self.sample_rate.store(hz.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    /// The rate the room runs at: the last activation's, or [`crate::DEFAULT_SAMPLE_RATE`] before
+    /// one.
+    pub fn sample_rate(&self) -> f32 {
+        f32::from_bits(self.sample_rate.load(Ordering::Relaxed))
+    }
 }
 
 #[cfg(test)]
@@ -105,6 +128,16 @@ mod tests {
         assert_eq!(t.take_ring(), 0.5);
         assert_eq!(t.take_ring(), 0.0);
         assert_eq!(t.meter.take(), 0.9);
+    }
+
+    #[test]
+    fn the_rate_is_the_activations_and_the_default_before_one() {
+        let t = Telemetry::new();
+        assert_eq!(t.sample_rate(), crate::DEFAULT_SAMPLE_RATE);
+        t.publish_sample_rate(96_000.0);
+        t.publish_sample_rate(f32::NAN);
+        t.publish_sample_rate(0.0);
+        assert_eq!(t.sample_rate(), 96_000.0, "reading it must not clear it");
     }
 
     #[test]
