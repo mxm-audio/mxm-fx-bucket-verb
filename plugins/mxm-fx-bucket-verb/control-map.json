@@ -9,10 +9,9 @@
     "is how much reverb is in what you hear. Size and Decay fill the classic verb's fx.verb_size",
     "and fx.verb_decay, whose meanings and log curves are the same.",
     "",
-    "The brief's new Bucket verb page (Couple, Ratio, Sign, Tone, Drive, Wobble and Rate) needs",
-    "its roles in the standard first, a change to mxm-kit; until then those controls stay",
-    "unmapped, with the shape controls the brief leaves off the controller for good: the tap",
-    "faders, Level, Pan, Chip, Filter, Bias and Spread."
+    "No page of its own (the owner, 2026-11-25): the reverb is private and experimental, and the",
+    "public standard does not carry roles only it would fill. Every other control is reached",
+    "through the panel and the host."
   ],
   "instruments": [
     {

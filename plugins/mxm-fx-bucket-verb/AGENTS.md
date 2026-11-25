@@ -85,8 +85,8 @@ activation (`Telemetry::sample_rate`), for the room display ([NOTES.md](NOTES.md
 ## The control map
 
 `control-map.json` names **only roles the standard already has**: Mix → `fx.reverb`, Size →
-`fx.verb_size`, Decay → `fx.verb_decay`. The brief's *Bucket verb* page waits for its roles in
-mxm-kit's standard.
+`fx.verb_size`, Decay → `fx.verb_decay`. **No page of its own, and no new roles in mxm-kit** (the
+owner, 2026-11-25): the reverb is private and experimental.
 
 ## The editor
 

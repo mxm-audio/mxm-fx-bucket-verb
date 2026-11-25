@@ -180,10 +180,10 @@ Chosen by ear at P6; none may clip at −2 dBFS, none inaudible.
 ## Control map
 
 **Mix fills `fx.reverb`, Size `fx.verb_size` and Decay `fx.verb_decay`**, the roles the spring, the shimmer
-and the classic verb already use, where their meaning is the same. **One new page, `Bucket verb`, for the
-controls no role means**: Couple, Ratio, Sign (stepped), Tone (bipolar), Drive, Wobble and Rate, seven roles
-with a slot to spare. The tap faders, Level, Pan, Chip, Filter, Bias and Spread stay unmapped: the shape
-you set and store, not what you reach for while it plays. Roles enter the standard with the plugin (P4).
+and the classic verb already use, where their meaning is the same. **No page of its own** (the owner,
+2026-11-25: "i agree"): the reverb is private and experimental, and the public standard does not carry
+roles only it would fill. Every other control stays unmapped, reached through the panel and the host; a
+page of its own is a decision of its own if the reverb goes to the beta testers.
 
 ## Implementation notes that belong to the brief
 
