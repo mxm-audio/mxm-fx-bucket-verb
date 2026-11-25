@@ -55,12 +55,42 @@ impl nice_plug::context::gui::GuiContextInner for ApplyingHost {
 
 /// Drags every control the panel draws, one at a time, in both themes, at the opening size.
 /// The editor's opening size (`editor::REFERENCE`), where all four cards are on one page.
-const SIZE: egui::Vec2 = vec2(1279.0, 451.0);
+const SIZE: egui::Vec2 = vec2(1471.0, 689.0);
+
+/// With every route revealed the cards are taller than the opening size: a canvas that holds them
+/// all on one page, so every route's slider and remove is under the sweep.
+const REVEALED: egui::Vec2 = vec2(1600.0, 1400.0);
+
+/// Every route on every target present, at a depth, as the `‹ modulate ›` menu would add them.
+fn reveal_every_route(params: &MxmFxBucketVerbParams) {
+    use nice_plug::params::InternalParamMut;
+    for group in params.routes.each() {
+        for source in 0..2 {
+            unsafe {
+                let _ = group
+                    .presence_param(source)
+                    ._internal_set_normalized_value(1.0);
+                let _ = group
+                    .amount_param(source)
+                    ._internal_set_normalized_value(0.3);
+            }
+        }
+    }
+}
 
 #[test]
 fn dragging_every_control_through_the_shipped_panel_is_survivable() {
-    for theme in [ThemePreference::Light, ThemePreference::Dark] {
+    for (theme, revealed) in [
+        (ThemePreference::Light, false),
+        (ThemePreference::Dark, false),
+        (ThemePreference::Light, true),
+        (ThemePreference::Dark, true),
+    ] {
+        let size = if revealed { REVEALED } else { SIZE };
         let params = MxmFxBucketVerbParams::default();
+        if revealed {
+            reveal_every_route(&params);
+        }
         let telemetry = Telemetry::default();
         let host = ApplyingHost::default();
         let mut text_entry = HashMap::new();
@@ -68,7 +98,7 @@ fn dragging_every_control_through_the_shipped_panel_is_survivable() {
         let mut nav = mxm_ui::navigation::State::default();
 
         let mut harness = egui_kittest::Harness::builder()
-            .with_size(SIZE)
+            .with_size(size)
             .build_ui(|ui| {
                 mxm_ui::theme::apply(ui.ctx());
                 mxm_ui::typography::apply(ui.ctx());
@@ -91,7 +121,7 @@ fn dragging_every_control_through_the_shipped_panel_is_survivable() {
 
         // The panel is drawn; now sweep a pointer across the whole of it, pressing and dragging,
         // which lands on every control in turn without needing to know where any of them is.
-        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE);
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
         let mut y = 90.0;
         while y < rect.bottom() {
             let mut x = 20.0;
@@ -137,7 +167,7 @@ fn dragging_every_control_through_the_shipped_panel_is_survivable() {
         assert!(begins > 0, "{theme:?}: no control was actually dragged");
         assert_eq!(
             begins, ends,
-            "{theme:?}: {begins} gestures began, {ends} ended"
+            "{theme:?}, routes revealed {revealed}: {begins} gestures began, {ends} ended"
         );
     }
 }

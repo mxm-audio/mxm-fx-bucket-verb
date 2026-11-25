@@ -8,12 +8,20 @@
 //! from which the residual stays 10 dB under the floor to the end, less the lap and the hold. K is
 //! the largest case's, times 1.25.
 //!
+//! **P7's cases** (`lfo-*`, the plan's P7c): 20 Hz Square and Sample and hold LFOs on Size and Decay
+//! after the glide, each and both, with the tap motion at full, at Init's room and at the ladder's
+//! taps. `T_max` is then the longest Decay the routes can reach, which is what the room's snap waits
+//! for.
+//!
 //! `cargo run --release --example bucket_verb_snap_calibration -- <out.tsv>`
 
 #[path = "support/mod.rs"]
 mod support;
 
-use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Shape, Sign, TAPS};
+use mxm_fx_bucket_verb_dsp::routing::{source, target};
+use mxm_fx_bucket_verb_dsp::{
+    Controls, FilterMode, LfoShape, Line, Shape, Sign, TAPS, TapMotion, travel,
+};
 use std::fmt::Write as _;
 use support::*;
 
@@ -41,6 +49,38 @@ struct Case {
     shape: Shape,
     c: Controls,
     auto: Auto,
+}
+
+/// The longest Decay `c`'s routes can reach from its knob: the knob where nothing routes it.
+fn decay_reach(c: &Controls) -> f64 {
+    if c.routing.routed(target::DECAY) {
+        let reach =
+            travel::of(target::DECAY).moved(c.decay_s as f32, c.routing.swing(target::DECAY));
+        c.decay_s.max(reach as f64)
+    } else {
+        c.decay_s
+    }
+}
+
+/// `base` with `sources` at 20 Hz, LFO 1 a square and LFO 2 a sample and hold, each on Size and on
+/// Decay at full, and the tap motion at full and fast.
+fn moving(base: Controls, sources: &[usize]) -> Controls {
+    let mut c = base;
+    c.lfo[source::LFO1].shape = LfoShape::Square;
+    c.lfo[source::LFO2].shape = LfoShape::SampleAndHold;
+    for &s in sources {
+        c.lfo[s].rate_hz = 20.0;
+        for t in [target::SIZE, target::DECAY] {
+            c.routing.present[t][s] = true;
+            c.routing.amounts[t][s] = 1.0;
+        }
+    }
+    c.motion = TapMotion {
+        depth: 1.0,
+        rate_hz: 20.0,
+        smooth: 0.0,
+    };
+    c
 }
 
 fn tri(i: usize, period: f64) -> f64 {
@@ -240,6 +280,24 @@ fn cases() -> Vec<Case> {
             auto,
         );
     }
+    // P7c: the movement at its most violent.
+    let ladder = Controls {
+        taps: [LADDER, LADDER],
+        ..base
+    };
+    for (id, sources) in [
+        ("lfo-square", &[source::LFO1][..]),
+        ("lfo-sample-and-hold", &[source::LFO2][..]),
+        ("lfo-both", &[source::LFO1, source::LFO2][..]),
+    ] {
+        push(id, s0, moving(base, sources), Auto::None);
+        push(
+            &format!("{id}-ladder"),
+            s0,
+            moving(ladder, sources),
+            Auto::None,
+        );
+    }
     out
 }
 
@@ -255,7 +313,7 @@ fn run(case: &Case, excitation: &str) -> (String, Option<f64>) {
     };
     let decay_cap = match case.auto {
         Auto::Decay => 20.0,
-        _ => case.c.decay_s,
+        _ => decay_reach(&case.c),
     };
     let tail = samples(2.2 * decay_cap + 2.0);
 
@@ -267,7 +325,7 @@ fn run(case: &Case, excitation: &str) -> (String, Option<f64>) {
         let c = apply(case.auto, &case.c, i, n_ex);
         room.set_controls(&c);
         if i >= n_ex {
-            t_max = t_max.max(c.decay_s);
+            t_max = t_max.max(decay_reach(&c));
             let rd = room.readings();
             lap_max = lap_max.max(rd[0].loop_s.max(rd[1].loop_s));
         }

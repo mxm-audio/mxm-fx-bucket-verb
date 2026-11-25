@@ -271,4 +271,5 @@ page of its own is a decision of its own if the reverb goes to the beta testers.
 - [x] The size floor pinned by a test (P5: `the_minimum_window_holds_the_widest_card`; the opening
   size by `the_opening_size_is_the_budget_hugged`, the pages at 1× and 2× by
   `the_pages_hold_at_one_and_two_times`).
-- [ ] §12's two LFOs, routes and tap motion approved by the owner (P7's gate), and with them their ids.
+- [x] §12's two LFOs, routes and tap motion approved by the owner (2026-11-25: "I approve 1"), and
+  with them their ids; built at P7 (P7b and P7c).

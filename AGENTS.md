@@ -104,7 +104,8 @@ lines. Each line is one of mxm-bucket-delay's chips, clocked at a locked ratio t
 chip's six taps are individual delays on their own faders; and the two lines are joined through an
 orthogonal matrix whose Couple runs from two separate feedback delays to one room. Every idea that
 makes the room is a control, so the user can walk from one echo to a joined room and on into the
-metallic and the warbling.
+metallic and the warbling; two LFOs reach its continuous controls through the collection's shared
+modulation, and a tap motion moves each of the twelve taps on a sequence of its own.
 
 It is one of the MXM products, each in its own repository under
 [github.com/mxm-audio](https://github.com/mxm-audio), built on the MIT-licensed
@@ -128,10 +129,13 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
 - **Where it stands** (2026-11-25): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
   its verification in `tests/verification.rs`), P4 built (the CLAP and VST3 shell, its host tests
   through MXM Player), P5 built (the editor: four cards and the room display), P6's twenty-four
-  factory presets drafted for the owner's ear.
+  factory presets drafted for the owner's ear, P7 built (the brief's §12, approved: two LFOs on
+  mxm-kit's standard LFO and the shared routing, the tap motion). P7's gate, the owner playing it in
+  newDAWn, and P8's fifty presets next.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The kit
   and MXM Player from their `main`, nice-plug, egui-baseview and nice-plug-egui from their MXM
-  forks (`[patch.crates-io]`). The two lines are **mxm-bucket-delay's device, as it is**
+  forks (`[patch.crates-io]`). The movement is the kit's: `mxm-lfo` the LFOs, `mxm-modulation` and
+  `mxm-modulation-params` the routes. The two lines are **mxm-bucket-delay's device, as it is**
   (`mxm-bucket-delay-dsp`), so a change there changes this room too; its `test-hooks` feature (a
   noiseless twin) is taken through `[dev-dependencies]` alone.
 - **Two tiers of tests.** The fast tier builds the DSP crate and the plugin only, the loop for a
@@ -150,7 +154,7 @@ another is a broken change. CI builds and tests on all three, only when started 
 
 | Crate | MSRV | Why |
 |---|---|---|
-| `crates/mxm-fx-bucket-verb-dsp` | **1.87** | Its runtime dependencies are `mxm-bucket-delay-dsp` (1.87) and `mxm-dsp`; no GUI floor |
+| `crates/mxm-fx-bucket-verb-dsp` | **1.87** | Its runtime dependencies are `mxm-bucket-delay-dsp` (1.87), `mxm-dsp`, `mxm-lfo` and `mxm-modulation` (1.87); no GUI floor |
 | `plugins/mxm-fx-bucket-verb` | **1.95** | Its editor pulls in egui; depends on `mxm-fx-bucket-verb-dsp`, which stays at 1.87 |
 
 ## Licensing
@@ -184,6 +188,6 @@ On Linux, builds go under `MXM_BUILD_ROOT` (`$MXM_BUILD_ROOT/effects/mxm-fx-buck
 
 | Doc | Scope |
 |---|---|
-| [`crates/mxm-fx-bucket-verb-dsp/AGENTS.md`](crates/mxm-fx-bucket-verb-dsp/AGENTS.md) | The room: two of the delay's lines, the clocks, the matrix, the decay law, the taps, and P1's examples |
+| [`crates/mxm-fx-bucket-verb-dsp/AGENTS.md`](crates/mxm-fx-bucket-verb-dsp/AGENTS.md) | The room: two of the delay's lines, the clocks, the matrix, the decay law, the taps, the movement (the LFOs' routes and the tap motion), and the examples |
 | [`plugins/AGENTS.md`](plugins/AGENTS.md) | Shared plugin conventions: nice-plug, the init patch, presets, `process()` rules, the editor contract, and installing a bundle in a DAW |
-| [`plugins/mxm-fx-bucket-verb/AGENTS.md`](plugins/mxm-fx-bucket-verb/AGENTS.md) | Identity, thirty-two parameters, the room's targets and activity, layouts, presets, telemetry, the editor and the host tests |
+| [`plugins/mxm-fx-bucket-verb/AGENTS.md`](plugins/mxm-fx-bucket-verb/AGENTS.md) | Identity, the brief's thirty-two parameters and §12's fifty for the movement, the room's targets and activity, layouts, presets, telemetry, the editor and the host tests |

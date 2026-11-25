@@ -38,7 +38,7 @@ use crate::telemetry::Telemetry;
 /// The opening size: the quarter-4K budget hugged to the four cards on one row, which
 /// `tests::the_opening_size_is_the_budget_hugged` holds and `tests::the_panel_fits_the_editor` pins
 /// the height of.
-const REFERENCE: (u32, u32) = (1279, 451);
+const REFERENCE: (u32, u32) = (1471, 689);
 
 /// The smallest the window may be: the widest card and the app bar at its last compact step
 /// (`tests::the_minimum_window_holds_the_widest_card`, `tests::the_app_bar_holds_in_the_minimum_window`).
@@ -287,8 +287,36 @@ mod tests {
     }
 
     /// What this editor keeps behind a disclosure, opened so the checks see it. Nothing here:
-    /// every control is on a card (the brief, §5).
+    /// every control is on a card (the brief, §5). A route is drawn once it is present, which is a
+    /// parameter: [`reveal_every_route`].
     const REVEAL: fn(&egui::Context) = |_| {};
+
+    /// Every route on every target present, at `amount` (plain, −1…1), as the `‹ modulate ›` menu
+    /// would add them one at a time: an absent route draws nothing at all.
+    fn reveal_every_route(params: &MxmFxBucketVerbParams, amount: f32) {
+        for group in params.routes.each() {
+            for source in 0..2 {
+                normalised(group.presence_param(source), 1.0);
+                let param = group.amount_param(source);
+                normalised(param, param.preview_normalized(amount));
+            }
+        }
+    }
+
+    /// Every id the panel binds a control to, and every route's two.
+    fn every_id(params: &MxmFxBucketVerbParams) -> Vec<&'static str> {
+        let mut ids: Vec<&str> = sections::all_parameters(params)
+            .iter()
+            .map(|bound| bound.id)
+            .collect();
+        ids.extend(
+            crate::routes::ROUTE_IDS
+                .iter()
+                .flatten()
+                .flat_map(|(amount, presence)| [*amount, *presence]),
+        );
+        ids
+    }
 
     /// **The editor opens at the quarter-4K budget, hugged**: `REFERENCE` is derived, not typed, and
     /// this holds it.
@@ -318,12 +346,11 @@ mod tests {
     #[test]
     fn the_keyboard_cursor_reaches_and_operates_every_parameter() {
         let mut rig = Rig::new();
+        // Every route present, because an absent one draws nothing at all.
+        reveal_every_route(&rig.params, 0.5);
         let host = keyboard_checks::Recorder::default();
         let setter = ParamSetter::new(&host);
-        let ids: Vec<&str> = sections::all_parameters(&rig.params)
-            .iter()
-            .map(|bound| bound.id)
-            .collect();
+        let ids = every_id(&rig.params);
         let items = test_items(&rig.params);
         keyboard_checks::the_cursor_reaches_and_operates(
             reference(),
@@ -493,6 +520,49 @@ mod tests {
             "the display names the delays in force: {words:?}"
         );
         assert!(!words.iter().any(|w| w == "Off"), "Init is not Off");
+        // The movement (the brief, §12): the two LFOs' rows, the tap motion, and every target's
+        // `‹ modulate ›` line under its card.
+        for expected in ["LFO 1", "LFO 2", "Shape", "Motion", "Smooth"] {
+            assert!(
+                count(expected) >= 1,
+                "the editor never painted {expected:?}; it painted {words:?}"
+            );
+        }
+        assert!(
+            count("Rate") >= 4,
+            "Wobble's, both LFOs' and the tap motion's Rate: {words:?}"
+        );
+    }
+
+    /// **Every route revealed paints a row per source under each target**, each named by its
+    /// source alone.
+    #[test]
+    fn every_route_paints_its_row_under_its_target() {
+        let ctx = context();
+        let mut rig = Rig::new();
+        reveal_every_route(&rig.params, -1.0);
+        let host = NoHost;
+        let setter = ParamSetter::new(&host);
+        let mut words = Vec::new();
+        for pass in 0..3 {
+            let mut output = ctx.run_ui(input(1600.0, 1400.0), |ui| rig.draw(ui, &setter));
+            if pass == 2 {
+                for clipped in &output.shapes {
+                    collect(&clipped.shape, &mut words);
+                }
+            }
+            output.textures_delta.clear();
+        }
+        let count = |w: &str| words.iter().filter(|(x, _)| x == w).count();
+        // Each LFO's row under each of the ten targets, its name on the Movement card besides.
+        for source in mxm_fx_bucket_verb_dsp::routing::SOURCE_NAMES {
+            assert!(
+                count(source) >= 10,
+                "{source} painted {} times: {words:?}",
+                count(source)
+            );
+        }
+        assert!(count("-100 %") >= 20, "every row reads its depth");
     }
 
     /// **Off is said in words** (the brief, §11), at the display's corner: two channels, never hue
@@ -575,7 +645,8 @@ mod tests {
         );
     }
 
-    /// Every continuous parameter, for the states that take them all to one end.
+    /// Every continuous parameter, for the states that take them all to one end: the routes'
+    /// amounts too.
     fn floats(params: &MxmFxBucketVerbParams) -> Vec<&FloatParam> {
         let mut out = vec![
             &params.size,
@@ -593,10 +664,40 @@ mod tests {
             &params.b_level,
             &params.a_pan,
             &params.b_pan,
+            &params.lfo1.rate,
+            &params.lfo2.rate,
+            &params.tap_motion,
+            &params.tap_rate,
+            &params.tap_smooth,
         ];
         out.extend(params.taps(0));
         out.extend(params.taps(1));
+        for group in params.routes.each() {
+            out.extend([group.amount_param(0), group.amount_param(1)]);
+        }
         out
+    }
+
+    /// Every switch, for the states that sweep them: the syncs and the routes' presences.
+    fn switches(params: &MxmFxBucketVerbParams) -> Vec<&BoolParam> {
+        let mut out = vec![
+            &params.size_sync,
+            &params.rate_sync,
+            &params.lfo1.sync,
+            &params.lfo2.sync,
+            &params.tap_sync,
+        ];
+        for group in params.routes.each() {
+            out.extend([group.presence_param(0), group.presence_param(1)]);
+        }
+        out
+    }
+
+    /// The taps' levels in force a moving room would report: each fader moved, some to the ends.
+    fn moving_levels(step: usize) -> [[f32; mxm_fx_bucket_verb_dsp::TAPS]; 2] {
+        std::array::from_fn(|line| {
+            std::array::from_fn(|t| ((line * 6 + t + step) % 7) as f32 / 6.0)
+        })
     }
 
     /// **The panel drawn across the whole parameter space**: a panic inside a plugin's editor takes
@@ -616,8 +717,13 @@ mod tests {
             normalised(&rig.params.sign, (step % 2) as f32);
             normalised(&rig.params.filter, ((step / 2) % 2) as f32);
             normalised(&rig.params.chip, (step % 3) as f32 / 2.0);
-            normalised(&rig.params.size_sync, ((step / 3) % 2) as f32);
-            normalised(&rig.params.rate_sync, ((step / 4) % 2) as f32);
+            for (k, switch) in switches(&rig.params).into_iter().enumerate() {
+                normalised(switch, (((step + k) / 3) % 2) as f32);
+            }
+            normalised(&rig.params.lfo1.shape, (step % 7) as f32 / 6.0);
+            normalised(&rig.params.lfo2.shape, ((step + 3) % 7) as f32 / 6.0);
+            rig.telemetry
+                .publish_levels((step % 3 != 0).then(|| moving_levels(step)));
             rig.telemetry.publish_tempo(if step % 5 == 0 {
                 None
             } else {
@@ -639,7 +745,8 @@ mod tests {
     }
 
     /// Takes `params` and the telemetry to one state of the structural-state matrix: the ring, the
-    /// tempo and the host's rate the display and the synced knobs read.
+    /// tempo and the host's rate the display and the synced knobs read, and the taps' levels in
+    /// force (`moving`).
     fn enter(params: &MxmFxBucketVerbParams, state: &str) -> (f32, Option<f64>, f32) {
         use crate::params::{ChipChoice, SignChoice};
         let set_plain =
@@ -656,6 +763,18 @@ mod tests {
                 floats(params).into_iter().for_each(|p| normalised(p, 0.0));
                 normalised(&params.chip, 0.0);
                 (0.0, None, 48_000.0)
+            }
+            // A row's reading at its widest: signed and every digit.
+            "every route revealed at full negative depth" => {
+                reveal_every_route(params, -1.0);
+                (0.5, None, 48_000.0)
+            }
+            "every route revealed, the taps moving" => {
+                reveal_every_route(params, 0.37);
+                set_plain(&params.tap_motion, 1.0);
+                normalised(&params.lfo1.shape, 1.0);
+                normalised(&params.lfo2.shape, 4.0 / 6.0);
+                (0.5, None, 48_000.0)
             }
             "two corridors, Sign Plus" => {
                 set_plain(&params.couple, 0.0);
@@ -681,13 +800,17 @@ mod tests {
                 (0.01, None, 192_000.0)
             }
             "synced with no host tempo" => {
-                normalised(&params.size_sync, 1.0);
-                normalised(&params.rate_sync, 1.0);
+                switches(params)
+                    .into_iter()
+                    .take(5)
+                    .for_each(|s| normalised(s, 1.0));
                 (0.1, None, 48_000.0)
             }
             "synced to a host tempo" => {
-                normalised(&params.size_sync, 1.0);
-                normalised(&params.rate_sync, 1.0);
+                switches(params)
+                    .into_iter()
+                    .take(5)
+                    .for_each(|s| normalised(s, 1.0));
                 (0.1, Some(120.0), 48_000.0)
             }
             _ => (0.0, None, 48_000.0),
@@ -698,7 +821,7 @@ mod tests {
     /// value or a division of the host's tempo; and what the display paints, every control at its
     /// top with the ring overdriven, everything at its bottom and Off, the two corridors under
     /// Plus with no inverted return, a room the clamps hold, and the longest line.
-    const STATES: [&str; 8] = [
+    const STATES: [&str; 10] = [
         "init",
         "every control at its top, ringing",
         "every control at its bottom, Off",
@@ -707,7 +830,15 @@ mod tests {
         "the longest line at 192 kHz",
         "synced with no host tempo",
         "synced to a host tempo",
+        "every route revealed at full negative depth",
+        "every route revealed, the taps moving",
     ];
+
+    /// Whether a state's room is running with the taps moving, so the display reads levels in
+    /// force from telemetry.
+    fn levels_of(state: &str) -> Option<[[f32; mxm_fx_bucket_verb_dsp::TAPS]; 2]> {
+        state.ends_with("the taps moving").then(|| moving_levels(2))
+    }
 
     /// **Every card passes the tree checks in every state** (`tree_checks::card`): its computed
     /// floor holds its content with nothing painted outside the card, the content floor is exact,
@@ -732,6 +863,7 @@ mod tests {
                     ring,
                     tempo,
                     sample_rate,
+                    levels: levels_of(state),
                 };
                 tree_checks::card(
                     &|_| {},
@@ -749,7 +881,8 @@ mod tests {
 
     /// Every page at the opening size, light and dark, for review:
     /// `$CARGO_TARGET_DIR/layout-tree/mxm-fx-bucket-verb/<tag>/`, where `MXM_PICTURES` names the tag,
-    /// Init and, beside it, Off and the two corridors under Plus.
+    /// Init and, beside it, Off, the two corridors under Plus, every route revealed with the taps
+    /// moving (and again in a window tall enough for every row), and every rate synced.
     ///
     /// `MXM_PICTURES=p5 cargo test -p mxm-fx-bucket-verb --lib tree_pictures -- --ignored`
     #[test]
@@ -761,19 +894,30 @@ mod tests {
             std::path::PathBuf::from,
         );
         let root = target.join("layout-tree/mxm-fx-bucket-verb").join(tag);
-        for (name, state) in [
-            ("init", "init"),
-            ("off", "every control at its bottom, Off"),
-            ("corridors", "two corridors, Sign Plus"),
+        // Every route revealed is taller than the opening size, which scrolls it: a tall window
+        // shows each row too.
+        let tall = egui::vec2(REFERENCE.0 as f32, 1500.0);
+        for (name, state, size) in [
+            ("init", "init", reference()),
+            ("off", "every control at its bottom, Off", reference()),
+            ("corridors", "two corridors, Sign Plus", reference()),
+            (
+                "moving",
+                "every route revealed, the taps moving",
+                reference(),
+            ),
+            ("moving-tall", "every route revealed, the taps moving", tall),
+            ("synced", "synced to a host tempo", reference()),
         ] {
             let mut rig = Rig::new();
             let (ring, tempo, rate) = enter(&rig.params, state);
             rig.telemetry.publish_tempo(tempo);
             rig.telemetry.publish_sample_rate(rate);
+            rig.telemetry.publish_levels(levels_of(state));
             let host = NoHost;
             let setter = ParamSetter::new(&host);
             let dir = root.join(name);
-            tree_checks::pictures(&|_| {}, reference(), &dir, &mut |ui| {
+            tree_checks::pictures(&|_| {}, size, &dir, &mut |ui| {
                 // The ring is cleared by each frame's read; a picture shows the room playing.
                 rig.telemetry
                     .publish_ring(ring.max(if name == "off" { 0.0 } else { 0.05 }));

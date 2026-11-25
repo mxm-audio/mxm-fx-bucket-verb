@@ -3,7 +3,8 @@
 //! The room is `crates/mxm-fx-bucket-verb-dsp`: two of mxm-bucket-delay's lines at a locked clock
 //! ratio, each with its six taps, joined through a rotation from two corridors to one room. This
 //! crate is the thin CLAP and VST3 shell over it: the brief's thirty-two parameters
-//! (`docs/briefs/mxm-fx-bucket-verb.md`, §5), the two layouts, the activity contract reported to the
+//! (`docs/briefs/mxm-fx-bucket-verb.md`, §5) and §12's fifty for the movement (two LFOs and their
+//! routes, `routes`, and the tap motion), the two layouts, the activity contract reported to the
 //! host, presets, the telemetry and the editor (`editor`, the brief's four cards and its room
 //! display). Not affiliated with or endorsed by Panasonic or Erica Synths.
 //!
@@ -48,9 +49,10 @@ pub const DEFAULT_SAMPLE_RATE: f32 = 48_000.0;
 pub mod editor;
 pub mod params;
 pub mod preset;
+pub mod routes;
 pub mod telemetry;
 
-use mxm_fx_bucket_verb_dsp::{Controls, Room, Shape, TAPS};
+use mxm_fx_bucket_verb_dsp::{Controls, LfoControls, Room, Shape, TAPS, TapMotion};
 use nice_plug::prelude::*;
 use params::MxmFxBucketVerbParams;
 use std::sync::Arc;
@@ -115,6 +117,16 @@ fn controls_of(p: &MxmFxBucketVerbParams, tempo: Option<f64>) -> Controls {
             params::level_gain(p.b_level.value()),
         ],
         pan: [p.a_pan.value(), p.b_pan.value()],
+        lfo: [0, 1].map(|n| LfoControls {
+            rate_hz: p.lfo(n).rate_hz(tempo),
+            shape: p.lfo(n).shape.value().into(),
+        }),
+        routing: p.routes.routing(),
+        motion: TapMotion {
+            depth: p.tap_motion.value(),
+            rate_hz: p.tap_rate_hz(tempo),
+            smooth: p.tap_smooth.value(),
+        },
     }
 }
 
@@ -212,6 +224,7 @@ impl MxmFxBucketVerb {
 
         self.telemetry.meter.publish(peak);
         self.telemetry.publish_ring(ring);
+        self.telemetry.publish_levels(self.room.tap_levels());
 
         // **Quiet is `Normal`** (Off, or a parked Idle: the core is not run), and a ringing room is
         // its own count, recomputed every block and counted from now: the snap's remaining wait
@@ -258,6 +271,14 @@ impl Plugin for MxmFxBucketVerb {
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
+    }
+
+    /// **An older project restores the movement off** (the brief, §12): nice-plug restores only what
+    /// a state names, so every parameter P7 added is written into an older state at its default,
+    /// each as its own type, and into its loaded preset's baseline, which then stays clean
+    /// (`preset::add_movement_off`).
+    fn filter_state(state: &mut PluginState) {
+        preset::add_movement_off(state);
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
@@ -489,6 +510,78 @@ mod tests {
         assert_eq!(c.pan, dsp.pan);
         assert_eq!(c.mix, 0.35, "the brief's Mix");
         assert_eq!(plugin.shape(), Shape::default(), "Chip 3328, Tracking");
+        // The movement (§12): the LFOs at their rates and Sine, no route, the taps still.
+        assert_eq!(c.lfo, dsp.lfo);
+        assert_eq!(c.routing, dsp.routing);
+        assert_eq!(c.motion, dsp.motion);
+    }
+
+    /// **The movement reaches the room as the parameters say**: the LFOs' rates in force (a sync
+    /// resolved), their shapes, each route's presence and amount, and the tap motion's three.
+    #[test]
+    fn the_movement_reaches_the_room() {
+        use mxm_fx_bucket_verb_dsp::LfoShape;
+        use mxm_fx_bucket_verb_dsp::routing::{source, target};
+        let plugin = plugin(1);
+        let p = &plugin.params;
+        fn set(param: &impl InternalParamMut, n: f32) {
+            unsafe {
+                let _ = param._internal_set_normalized_value(n);
+            }
+        }
+        set(&p.lfo2.shape, 4.0 / 6.0);
+        set(&p.lfo1.sync, 1.0);
+        set(&p.lfo1.rate, 1.0);
+        set(&p.routes.decay.lfo2_on, 1.0);
+        set(&p.routes.decay.lfo2, 0.25);
+        set(&p.routes.mix.lfo1, 1.0);
+        set(&p.tap_motion, 0.5);
+        set(&p.tap_smooth, 1.0);
+        let c = plugin.controls(Some(120.0));
+        assert_eq!(c.lfo[1].shape, LfoShape::Square);
+        let sixteenth_triplet_or_faster = c.lfo[0].rate_hz;
+        assert!(
+            (sixteenth_triplet_or_faster - mxm_tempo::Division::ThirtySecond.hz(120.0) as f32)
+                .abs()
+                < 1e-3
+        );
+        assert!(c.routing.present[target::DECAY][source::LFO2]);
+        assert_eq!(c.routing.amounts[target::DECAY][source::LFO2], -0.5);
+        assert!(
+            !c.routing.present[target::MIX][source::LFO1],
+            "an amount without its presence is no route"
+        );
+        assert_eq!(c.motion.depth, 0.5);
+        assert_eq!(c.motion.smooth, 1.0);
+    }
+
+    /// **The display's marks are the levels in force while the room runs, and none while it is
+    /// quiet** (`Telemetry::tap_levels`).
+    #[test]
+    fn the_levels_in_force_reach_the_telemetry() {
+        let mut plugin = plugin(1);
+        assert_eq!(plugin.telemetry.tap_levels(), None, "a fresh room is quiet");
+        unsafe {
+            let _ = plugin.params.tap_motion._internal_set_normalized_value(1.0);
+        }
+        run(&mut plugin, &noise((0.5 * FS) as usize, 0.5, 4));
+        let levels = plugin
+            .telemetry
+            .tap_levels()
+            .expect("a running room's levels");
+        assert!(
+            levels.iter().flatten().any(|&l| l > 0.0 && l < 1.0),
+            "the motion moved no tap: {levels:?}"
+        );
+        let mut off = MxmFxBucketVerb::default();
+        set(&mut off, |p| &p.mix, 0.0);
+        off.prepare(FS, 1);
+        run(&mut off, &noise(4 * BLOCK, 0.5, 4));
+        assert_eq!(
+            off.telemetry.tap_levels(),
+            None,
+            "Off has no level in force"
+        );
     }
 
     /// **Mix at zero is Off, and the proof is bit-exact through the block entry**: the output is

@@ -32,6 +32,10 @@ mxm-bucket-delay-dsp = { git = "https://github.com/mxm-audio/mxm-bucket-delay", 
 mxm-dsp = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-editor = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-rng = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+# The collection's standard LFO, and the shared routing's two halves (the brief, §12).
+mxm-lfo = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-modulation = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
+mxm-modulation-params = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-params = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-plugin-test = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }
 mxm-preset = { git = "https://github.com/mxm-audio/mxm-kit", branch = "main" }

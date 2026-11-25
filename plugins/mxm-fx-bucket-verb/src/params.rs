@@ -1,4 +1,5 @@
-//! Parameter definitions: the brief's §5 (`docs/briefs/mxm-fx-bucket-verb.md`), thirty-two of them.
+//! Parameter definitions: the brief's §5 (`docs/briefs/mxm-fx-bucket-verb.md`), thirty-two of them,
+//! and §12's fifty for the movement: two LFOs, the tap motion, and the routes (`crate::routes`).
 //!
 //! Every `#[id]` here is **permanent** from the plugin's first commit. Changing one breaks every
 //! saved project and preset that used the plugin, so ids are part of the public interface.
@@ -7,16 +8,21 @@
 //!
 //! `Room` (`crates/mxm-fx-bucket-verb-dsp`) takes targets and follows them itself: Size and Ratio
 //! glide, because the clock is the pitch of what the lines hold, every other continuous control is
-//! smoothed there, and Chip and Filter fade the wet out and back in. A smoother here would be a
-//! second one, so no parameter carries one, as in mxm-classic-verb.
+//! smoothed there, a route's amount too, and Chip and Filter fade the wet out and back in. A smoother
+//! here would be a second one, so no parameter smooths, as in mxm-classic-verb.
 //!
-//! # Log ranges
+//! # The ranges are the DSP's travels
 //!
-//! The brief's "log" curves (Size, Ratio, Decay, Rate) are nice-plug's power skew with the range's
-//! geometric mean at the middle of the travel (`log_range`), the nearest a skew comes to a log law:
-//! it agrees with one at both ends and the middle. Decay's middle is its 2 s, Ratio's is 1.
+//! **The ten targets' ranges are declared once, in the DSP** (`mxm_fx_bucket_verb_dsp::travel`), and
+//! built here from it ([`range`]): the room moves a modulated target along the same travel, so a
+//! route's amount and the knob it moves cannot disagree. The brief's "log" curves (Size, Ratio,
+//! Decay, the rates) are its power skew with the range's geometric mean at the middle of the travel
+//! (`Travel::log`): Decay's middle is its 2 s, Ratio's is 1.
 
+use mxm_fx_bucket_verb_dsp::routing::target;
+use mxm_fx_bucket_verb_dsp::travel::{self, Travel};
 use mxm_fx_bucket_verb_dsp::{FilterMode, Line, PHI, Sign, TAPS};
+use mxm_modulation_params::lfo::LfoShapeChoice;
 use mxm_params::ErasedParam;
 use mxm_params::text;
 use mxm_params::text::{StringToValue, ValueToString};
@@ -30,35 +36,31 @@ use std::sync::{Arc, RwLock};
 /// owner approved it with the brief, 2026-11-25).
 pub const DEFAULT_MIX: f32 = 0.35;
 
-/// Size's range and Init, seconds: line A's last tap's delay (the brief, §5).
-pub const MIN_SIZE_S: f32 = 0.005;
-/// See [`MIN_SIZE_S`].
-pub const MAX_SIZE_S: f32 = 0.25;
-/// See [`MIN_SIZE_S`]: the video's 50 ms, P1's room.
+pub use mxm_fx_bucket_verb_dsp::travel::{
+    DRIVE_DB, MAX_DECAY_S, MAX_RATIO, MAX_SIZE_S, MIN_DECAY_S, MIN_RATIO, MIN_SIZE_S, RATE_HZ,
+};
+
+/// Size's Init, seconds: the video's 50 ms, P1's room. Its range is the DSP's (`travel`).
 pub const DEFAULT_SIZE_S: f32 = 0.050;
 
-/// Ratio's range, B's clock over A's (the brief, §5); its Init is the golden ratio, [`PHI`].
-pub const MIN_RATIO: f32 = 0.25;
-/// See [`MIN_RATIO`].
-pub const MAX_RATIO: f32 = 4.0;
-
-/// Decay's range and Init, T60 in seconds (the brief, §5).
-pub const MIN_DECAY_S: f32 = 0.2;
-/// See [`MIN_DECAY_S`].
-pub const MAX_DECAY_S: f32 = 20.0;
-/// See [`MIN_DECAY_S`].
+/// Decay's Init, T60 in seconds (the brief, §5).
 pub const DEFAULT_DECAY_S: f32 = 2.0;
-
-/// Drive's range in decibels (the brief, §5); its Init is 0 dB.
-pub const DRIVE_DB: (f32, f32) = (-12.0, 18.0);
 
 /// Each line's Level in decibels, **Off at the bottom** (the brief, §5); its Init is 0 dB.
 pub const LEVEL_DB: (f32, f32) = (-60.0, 6.0);
 
-/// Wobble's Rate in hertz, and its Init (the brief, §5).
-pub const RATE_HZ: (f32, f32) = (0.05, 8.0);
-/// See [`RATE_HZ`].
+/// Wobble's Rate Init (the brief, §5).
 pub const DEFAULT_RATE_HZ: f32 = 0.5;
+
+/// The two LFOs' Rate, hertz (the brief, §12).
+pub const LFO_RATE_HZ: (f32, f32) = (0.02, 20.0);
+/// LFO 1's Init and LFO 2's, the second slower so the two do not move in step (the brief, §12).
+pub const DEFAULT_LFO_HZ: [f32; 2] = [0.2, 0.13];
+
+/// The tap motion's Rate, hertz, and its Init (the brief, §12).
+pub const TAP_RATE_HZ: (f32, f32) = (0.05, 20.0);
+/// See [`TAP_RATE_HZ`].
+pub const DEFAULT_TAP_RATE_HZ: f32 = 1.0;
 
 /// **Size's tempo sync** (the brief, §5; `plugin-conventions.md`, *Tempo sync is one button*):
 /// 1/64 to 1/8 on the collection's one ladder, the top the longest, A's last tap on the division,
@@ -71,7 +73,9 @@ pub const SIZE_SYNC: mxm_tempo::Ladder = mxm_tempo::Ladder::new(
     mxm_tempo::Direction::Time,
 );
 
-/// **Wobble Rate's tempo sync**: every LFO's ladder, the top the fastest.
+/// **Every LFO's tempo sync**: the LFO span, the top the fastest. Wobble's Rate, the two LFOs' and
+/// the tap motion's (the brief, §12: synced on the LFO span as Wobble's Rate is), each clamped to its
+/// own control's range.
 pub const RATE_SYNC: mxm_tempo::Ladder =
     mxm_tempo::Ladder::new(mxm_tempo::Span::LFO, mxm_tempo::Direction::Rate);
 
@@ -144,27 +148,24 @@ impl SignChoice {
     }
 }
 
-/// The skew that puts `centre` at the middle of a `min..max` travel.
-fn centred_skew(min: f32, max: f32, centre: f32) -> f32 {
-    0.5f32.ln() / ((centre - min) / (max - min)).ln()
+/// **A travel as nice-plug's range**: what every target's parameter is built on, so its range is
+/// the one the room moves it along (`travel`).
+pub fn range(travel: Travel) -> FloatRange {
+    match travel {
+        Travel::Linear { min, max } => FloatRange::Linear { min, max },
+        Travel::Skewed { min, max, factor } => FloatRange::Skewed { min, max, factor },
+    }
 }
 
-/// A log range: the power skew with the geometric mean at the middle (the module's docs).
+/// A log range: the power skew with the geometric mean at the middle (`Travel::log`).
 fn log_range(min: f32, max: f32) -> FloatRange {
-    FloatRange::Skewed {
-        min,
-        max,
-        factor: centred_skew(min, max, (min * max).sqrt()),
-    }
+    range(Travel::log(min, max))
 }
 
-/// A linear gain whose decibels spread evenly across the travel, from `db.0` to `db.1`.
+/// A linear gain whose decibels spread evenly across the travel, from `db.0` to `db.1`
+/// (`Travel::gain`).
 fn gain_range(db: (f32, f32)) -> FloatRange {
-    FloatRange::Skewed {
-        min: db_to_gain(db.0),
-        max: db_to_gain(db.1),
-        factor: FloatRange::gain_skew_factor(db.0, db.1),
-    }
+    range(Travel::gain(db))
 }
 
 /// A gain's decibels, rounded to the tenth its reading prints.
@@ -262,11 +263,16 @@ fn pan(name: &'static str, default: f32) -> FloatParam {
     }))
 }
 
-/// A whole percent of `0..max`.
-fn percent(name: impl Into<String>, default: f32, min: f32, max: f32) -> FloatParam {
-    FloatParam::new(name, default, FloatRange::Linear { min, max })
+/// A whole percent along `range`.
+fn percent(name: impl Into<String>, default: f32, range: FloatRange) -> FloatParam {
+    FloatParam::new(name, default, range)
         .with_value_to_string(text::percent())
         .with_string_to_value(text::parse_percent())
+}
+
+/// A whole percent from nought to one.
+fn unit(name: impl Into<String>, default: f32) -> FloatParam {
+    percent(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
 }
 
 /// Size in milliseconds: tenths below ten, whole from ten. **The branch is the tenths' reading**,
@@ -384,6 +390,58 @@ fn s2v_hz() -> StringToValue {
     })
 }
 
+/// A rate in hertz on a log range, read as Wobble's Rate reads.
+fn hz(name: impl Into<String>, default: f32, range_hz: (f32, f32)) -> FloatParam {
+    FloatParam::new(name, default, log_range(range_hz.0, range_hz.1))
+        .with_value_to_string(v2s_hz())
+        .with_string_to_value(s2v_hz())
+}
+
+/// **A rate in force**, hertz: the knob free, and synced the division its modulated position picks
+/// on [`RATE_SYNC`], clamped to the knob's own range. With no tempo it is the knob again.
+fn rate_in_force(rate: &FloatParam, sync: &BoolParam, tempo: Option<f64>) -> f32 {
+    RATE_SYNC
+        .resolve(
+            sync.value(),
+            tempo,
+            rate.modulated_normalized_value(),
+            f64::from(rate.preview_plain(0.0)),
+            f64::from(rate.preview_plain(1.0)),
+        )
+        .map_or_else(|| rate.value(), |hz| hz as f32)
+}
+
+/// One LFO's three (the brief, §12): its Rate, its tempo sync and its Shape. **No depth**: each
+/// route's amount is its depth, the collection's shared modulation. The shape's ids and names are
+/// the kit's standard LFO's (`LfoShapeChoice`), as every plugin's LFO that copies no machine stores
+/// them.
+#[derive(Params)]
+pub struct LfoParams {
+    #[id = "rate"]
+    pub rate: FloatParam,
+    /// The Rate's tempo sync, the LFO span.
+    #[id = "sync"]
+    pub sync: BoolParam,
+    #[id = "shape"]
+    pub shape: EnumParam<LfoShapeChoice>,
+}
+
+impl LfoParams {
+    /// LFO `n`, from one, at `rate_hz`, Sine, unsynced.
+    fn new(n: usize, rate_hz: f32) -> Self {
+        Self {
+            rate: hz(format!("LFO {n} rate"), rate_hz, LFO_RATE_HZ),
+            sync: BoolParam::new(format!("LFO {n} sync"), false),
+            shape: EnumParam::new(format!("LFO {n} shape"), LfoShapeChoice::Sine),
+        }
+    }
+
+    /// Its rate in force, hertz.
+    pub fn rate_hz(&self, tempo: Option<f64>) -> f32 {
+        rate_in_force(&self.rate, &self.sync, tempo)
+    }
+}
+
 #[derive(Params)]
 pub struct MxmFxBucketVerbParams {
     // The room.
@@ -473,6 +531,30 @@ pub struct MxmFxBucketVerbParams {
     #[id = "b_pan"]
     pub b_pan: FloatParam,
 
+    // The movement (the brief, §12): two LFOs, on the Movement card.
+    #[nested(id_prefix = "lfo1", group = "LFO 1")]
+    pub lfo1: LfoParams,
+    #[nested(id_prefix = "lfo2", group = "LFO 2")]
+    pub lfo2: LfoParams,
+
+    // The tap motion, on the Lines card: one panel the twelve taps share, each tap its own value.
+    /// How far each tap's level moves from its fader, up and down.
+    #[id = "tap_motion"]
+    pub tap_motion: FloatParam,
+    /// How often each tap takes a new value.
+    #[id = "tap_rate"]
+    pub tap_rate: FloatParam,
+    /// The tap motion Rate's tempo sync, the LFO span.
+    #[id = "tap_sync"]
+    pub tap_sync: BoolParam,
+    /// From a step to each new value to a glide across the whole step.
+    #[id = "tap_smooth"]
+    pub tap_smooth: FloatParam,
+
+    /// The routes from the two LFOs to the ten targets, `mod_<target>_<source>` and its presence.
+    #[nested(group = "Modulation")]
+    pub routes: crate::routes::Routes,
+
     /// Which preset is loaded, and what it looked like when it was.
     #[persist = "preset"]
     pub preset: RwLock<PresetIdentity>,
@@ -499,16 +581,17 @@ impl MxmFxBucketVerbParams {
     /// **Wobble's rate in force**, hertz: the knob free, and synced the division its modulated
     /// position picks on [`RATE_SYNC`].
     pub fn rate_hz(&self, tempo: Option<f64>) -> f32 {
-        let rate = &self.rate;
-        RATE_SYNC
-            .resolve(
-                self.rate_sync.value(),
-                tempo,
-                rate.modulated_normalized_value(),
-                f64::from(rate.preview_plain(0.0)),
-                f64::from(rate.preview_plain(1.0)),
-            )
-            .map_or_else(|| rate.value(), |hz| hz as f32)
+        rate_in_force(&self.rate, &self.rate_sync, tempo)
+    }
+
+    /// LFO 1 (`0`) or LFO 2 (`1`).
+    pub fn lfo(&self, n: usize) -> &LfoParams {
+        if n == 0 { &self.lfo1 } else { &self.lfo2 }
+    }
+
+    /// **The tap motion's rate in force**, hertz, its sync resolved as Wobble's is.
+    pub fn tap_rate_hz(&self, tempo: Option<f64>) -> f32 {
+        rate_in_force(&self.tap_rate, &self.tap_sync, tempo)
     }
 
     /// Line A's (`0`) or B's (`1`) six tap faders, first to last.
@@ -535,9 +618,18 @@ impl MxmFxBucketVerbParams {
     }
 
     /// **Every parameter with its permanent id, in declaration order**: what a preset writes and
-    /// Init restores (`mxm_preset::Instrument::parameters`), and what the editor will bind (P5).
+    /// Init restores (`mxm_preset::Instrument::parameters`), the panel's controls then the routes.
     /// `every_parameter_is_listed_once_in_declaration_order` holds it to the struct.
     pub fn all_parameters(&self) -> Vec<(&'static str, &dyn ErasedParam)> {
+        let mut all = self.controls();
+        all.extend(self.routes.parameters());
+        all
+    }
+
+    /// **The panel's controls**, every parameter but the routes, in declaration order: what the
+    /// editor binds to a control of its own. The routes are drawn by the shared stack under the
+    /// control each moves (`crate::routes`).
+    pub fn controls(&self) -> Vec<(&'static str, &dyn ErasedParam)> {
         vec![
             ("size", &self.size),
             ("size_sync", &self.size_sync),
@@ -571,65 +663,86 @@ impl MxmFxBucketVerbParams {
             ("b_level", &self.b_level),
             ("a_pan", &self.a_pan),
             ("b_pan", &self.b_pan),
+            ("lfo1_rate", &self.lfo1.rate),
+            ("lfo1_sync", &self.lfo1.sync),
+            ("lfo1_shape", &self.lfo1.shape),
+            ("lfo2_rate", &self.lfo2.rate),
+            ("lfo2_sync", &self.lfo2.sync),
+            ("lfo2_shape", &self.lfo2.shape),
+            ("tap_motion", &self.tap_motion),
+            ("tap_rate", &self.tap_rate),
+            ("tap_sync", &self.tap_sync),
+            ("tap_smooth", &self.tap_smooth),
         ]
     }
+
+    /// **The fifty parameters the movement added** (the brief, §12), by permanent id: what an older
+    /// preset or project does not name, and loads at its default, still
+    /// (`preset::add_movement_off`, `Instrument::default_missing_legacy_parameter`).
+    pub fn is_movement(id: &str) -> bool {
+        MOVEMENT_CONTROLS.contains(&id) || crate::routes::route_of(id).is_some()
+    }
 }
+
+/// The movement's own controls, the LFOs' and the tap motion's: with the routes, the fifty §12 added.
+pub const MOVEMENT_CONTROLS: [&str; 10] = [
+    "lfo1_rate",
+    "lfo1_sync",
+    "lfo1_shape",
+    "lfo2_rate",
+    "lfo2_sync",
+    "lfo2_shape",
+    "tap_motion",
+    "tap_rate",
+    "tap_sync",
+    "tap_smooth",
+];
 
 impl Default for MxmFxBucketVerbParams {
     /// **Init is the brief's** (*Init*): the room P1 heard. Chip 3328, Size 50 ms, Ratio φ, Couple
     /// 100 %, Sign Minus, Decay 2 s, Tracking, Bias 0, Spread 100 %, Tone 0, Drive 0 dB, Wobble 0 at
-    /// 0.5 Hz, each line's tap 6 alone at 100 %, Levels 0 dB, A left and B right, Mix 35 %.
+    /// 0.5 Hz, each line's tap 6 alone at 100 %, Levels 0 dB, A left and B right, Mix 35 %; the LFOs
+    /// at 0.2 and 0.13 Hz, Sine, **no route present and Motion at zero** (§12), so Init is still
+    /// the room P1 heard.
     fn default() -> Self {
         let tap = |line: char, index: usize| {
-            percent(
+            unit(
                 format!("{} tap {}", line.to_ascii_uppercase(), index + 1),
                 if index == TAPS - 1 { 1.0 } else { 0.0 },
-                0.0,
-                1.0,
             )
         };
+        let travel_of = |t: usize| range(travel::of(t));
         Self {
-            size: FloatParam::new("Size", DEFAULT_SIZE_S, log_range(MIN_SIZE_S, MAX_SIZE_S))
+            size: FloatParam::new("Size", DEFAULT_SIZE_S, travel_of(target::SIZE))
                 .with_value_to_string(v2s_size())
                 .with_string_to_value(text::parse_time()),
             size_sync: BoolParam::new("Size sync", false),
-            ratio: FloatParam::new("Ratio", PHI as f32, log_range(MIN_RATIO, MAX_RATIO))
+            ratio: FloatParam::new("Ratio", PHI as f32, travel_of(target::RATIO))
                 .with_value_to_string(v2s_ratio())
                 .with_string_to_value(s2v_ratio()),
-            couple: percent("Couple", 1.0, 0.0, 1.0),
+            couple: percent("Couple", 1.0, travel_of(target::COUPLE)),
             sign: EnumParam::new("Sign", SignChoice::Minus),
-            decay: FloatParam::new(
-                "Decay",
-                DEFAULT_DECAY_S,
-                log_range(MIN_DECAY_S, MAX_DECAY_S),
-            )
-            .with_value_to_string(v2s_seconds())
-            .with_string_to_value(s2v_seconds()),
+            decay: FloatParam::new("Decay", DEFAULT_DECAY_S, travel_of(target::DECAY))
+                .with_value_to_string(v2s_seconds())
+                .with_string_to_value(s2v_seconds()),
 
             chip: EnumParam::new("Chip", ChipChoice::S3328),
             filter: EnumParam::new("Filter", FilterChoice::Tracking),
-            bias: FloatParam::new(
-                "Bias",
-                0.0,
-                FloatRange::Linear {
-                    min: -1.0,
-                    max: 1.0,
-                },
-            )
-            .with_value_to_string(v2s_bias())
-            .with_string_to_value(s2v_bias()),
-            spread: percent("Spread", 1.0, 0.0, 2.0),
-            tone: percent("Tone", 0.0, -1.0, 1.0),
-            drive: FloatParam::new("Drive", 1.0, gain_range(DRIVE_DB))
+            bias: FloatParam::new("Bias", 0.0, travel_of(target::BIAS))
+                .with_value_to_string(v2s_bias())
+                .with_string_to_value(s2v_bias()),
+            spread: percent("Spread", 1.0, FloatRange::Linear { min: 0.0, max: 2.0 }),
+            tone: percent("Tone", 0.0, travel_of(target::TONE)),
+            drive: FloatParam::new("Drive", 1.0, travel_of(target::DRIVE))
                 .with_value_to_string(Arc::new(|gain| db_text(tenth_db(gain))))
                 .with_string_to_value(Arc::new(|text| parse_db(text, DRIVE_DB))),
 
-            wobble: percent("Wobble", 0.0, 0.0, 1.0),
-            rate: FloatParam::new("Rate", DEFAULT_RATE_HZ, log_range(RATE_HZ.0, RATE_HZ.1))
+            wobble: percent("Wobble", 0.0, travel_of(target::WOBBLE)),
+            rate: FloatParam::new("Rate", DEFAULT_RATE_HZ, travel_of(target::RATE))
                 .with_value_to_string(v2s_hz())
                 .with_string_to_value(s2v_hz()),
             rate_sync: BoolParam::new("Rate sync", false),
-            mix: percent("Mix", DEFAULT_MIX, 0.0, 1.0),
+            mix: percent("Mix", DEFAULT_MIX, travel_of(target::MIX)),
 
             a_tap1: tap('a', 0),
             a_tap2: tap('a', 1),
@@ -649,6 +762,16 @@ impl Default for MxmFxBucketVerbParams {
             a_pan: pan("A pan", -1.0),
             b_pan: pan("B pan", 1.0),
 
+            lfo1: LfoParams::new(1, DEFAULT_LFO_HZ[0]),
+            lfo2: LfoParams::new(2, DEFAULT_LFO_HZ[1]),
+
+            tap_motion: unit("Tap motion", 0.0),
+            tap_rate: hz("Tap rate", DEFAULT_TAP_RATE_HZ, TAP_RATE_HZ),
+            tap_sync: BoolParam::new("Tap rate sync", false),
+            tap_smooth: unit("Tap smooth", 0.0),
+
+            routes: crate::routes::Routes::new(),
+
             preset: RwLock::new(PresetIdentity::none()),
         }
     }
@@ -658,11 +781,31 @@ impl Default for MxmFxBucketVerbParams {
 mod tests {
     use super::*;
 
-    /// **Thirty-two parameters** (the brief, §2 and §5).
+    /// **Thirty-two parameters in the room and fifty for its movement** (the brief, §2, §5 and
+    /// §12): the LFOs' six, the tap motion's four and forty routes, and every one of the fifty is
+    /// the movement's (`is_movement`), so an older file loads it at its default.
     #[test]
-    fn there_are_exactly_thirty_two_parameters() {
-        let count = MxmFxBucketVerbParams::default().param_map().len();
-        assert_eq!(count, 32, "the inventory moved: {count} parameters");
+    fn there_are_thirty_two_in_the_room_and_fifty_for_its_movement() {
+        let params = MxmFxBucketVerbParams::default();
+        let ids: Vec<String> = params.param_map().into_iter().map(|(id, ..)| id).collect();
+        assert_eq!(
+            ids.len(),
+            82,
+            "the inventory moved: {} parameters",
+            ids.len()
+        );
+        let movement: Vec<&String> = ids
+            .iter()
+            .filter(|id| MxmFxBucketVerbParams::is_movement(id))
+            .collect();
+        assert_eq!(movement.len(), 50);
+        assert_eq!(ids.iter().filter(|id| id.starts_with("mod_")).count(), 40);
+        // The room's thirty-two come first, as P6 wrote them, and none is the movement's.
+        assert!(
+            ids[..32]
+                .iter()
+                .all(|id| !MxmFxBucketVerbParams::is_movement(id))
+        );
     }
 
     /// **Every parameter is listed once, in declaration order**, or it falls silently out of every
@@ -729,6 +872,71 @@ mod tests {
         assert_eq!(text(&p.b_pan), "R100");
         assert_eq!(text(&p.bias), "Trimmed");
         assert_eq!(text(&p.mix), "35 %");
+        // The movement (§12): the LFOs at 0.2 and 0.13 Hz, Sine, free; the taps still at 1 Hz,
+        // Smooth 0; no route present, every amount at zero.
+        for (n, hz) in [(0, 0.2), (1, 0.13)] {
+            assert_eq!(p.lfo(n).rate.value(), hz);
+            assert!(!p.lfo(n).sync.value());
+            assert_eq!(p.lfo(n).shape.value(), LfoShapeChoice::Sine);
+        }
+        assert_eq!(p.tap_motion.value(), 0.0);
+        assert_eq!(p.tap_rate.value(), 1.0);
+        assert!(!p.tap_sync.value());
+        assert_eq!(p.tap_smooth.value(), 0.0);
+        for group in p.routes.each() {
+            for source in 0..2 {
+                assert!(!group.presence_param(source).value());
+                assert_eq!(group.amount_param(source).value(), 0.0);
+            }
+        }
+        assert_eq!(text(&p.lfo1.rate), "0.200 Hz");
+        assert_eq!(text(&p.lfo2.rate), "0.130 Hz");
+        assert_eq!(text(&p.lfo1.shape), "Sine");
+        assert_eq!(text(&p.tap_rate), "1.00 Hz");
+    }
+
+    /// **The ten targets' ranges are the DSP's travels, to the bit**, and the travels' arithmetic
+    /// is nice-plug's: a stored normalised value means the same to the knob and to the room's
+    /// routes. The gain skew and the decibels checked against nice-plug's own helpers.
+    #[test]
+    fn the_travels_are_the_parameters_ranges() {
+        use mxm_fx_bucket_verb_dsp::routing::TARGETS;
+        let p = MxmFxBucketVerbParams::default();
+        let params: [&FloatParam; TARGETS] = [
+            &p.size, &p.ratio, &p.couple, &p.decay, &p.bias, &p.drive, &p.tone, &p.wobble, &p.rate,
+            &p.mix,
+        ];
+        for (t, param) in params.into_iter().enumerate() {
+            let travel = travel::of(t);
+            let range = range(travel);
+            for step in 0..=200 {
+                let n = step as f32 / 200.0;
+                let plain = range.unnormalize(n);
+                assert_eq!(
+                    travel.unnormalize(n).to_bits(),
+                    plain.to_bits(),
+                    "{t} at {n}"
+                );
+                assert_eq!(
+                    travel.normalize(plain).to_bits(),
+                    range.normalize(plain).to_bits(),
+                    "{t} at {plain}"
+                );
+                assert_eq!(param.preview_plain(n).to_bits(), plain.to_bits());
+            }
+        }
+        let FloatRange::Skewed { min, max, factor } = range(Travel::gain(DRIVE_DB)) else {
+            panic!("Drive is a gain skew");
+        };
+        assert_eq!(min.to_bits(), db_to_gain(DRIVE_DB.0).to_bits());
+        assert_eq!(max.to_bits(), db_to_gain(DRIVE_DB.1).to_bits());
+        assert_eq!(
+            factor.to_bits(),
+            FloatRange::gain_skew_factor(DRIVE_DB.0, DRIVE_DB.1).to_bits()
+        );
+        for db in [-100.5, -100.0, -60.0, -12.0, 0.0, 3.3, 18.0] {
+            assert_eq!(travel::db_to_gain(db).to_bits(), db_to_gain(db).to_bits());
+        }
     }
 
     /// The ranges are the brief's, read at the ends of each travel.
@@ -753,6 +961,15 @@ mod tests {
         near(ends(&p.mix), (0.0, 1.0));
         near(ends(&p.a_level), (db_to_gain(-60.0), db_to_gain(6.0)));
         near(ends(&p.a_pan), (-1.0, 1.0));
+        near(ends(&p.lfo1.rate), (0.02, 20.0));
+        near(ends(&p.lfo2.rate), (0.02, 20.0));
+        near(ends(&p.tap_motion), (0.0, 1.0));
+        near(ends(&p.tap_rate), (0.05, 20.0));
+        near(ends(&p.tap_smooth), (0.0, 1.0));
+        for group in p.routes.each() {
+            near(ends(group.amount_param(0)), (-1.0, 1.0));
+            near(ends(group.amount_param(1)), (-1.0, 1.0));
+        }
         // The log ranges put their geometric mean at the middle: Decay's 2 s, Ratio's unity.
         assert!((p.decay.preview_plain(0.5) - 2.0).abs() < 1e-4);
         assert!((p.ratio.preview_plain(0.5) - 1.0).abs() < 1e-4);
@@ -817,6 +1034,51 @@ mod tests {
         assert!((bottom - Division::FourBars.hz(120.0) as f32).abs() < 1e-4);
     }
 
+    /// **The LFOs' and the tap motion's Rates sync on the LFO span**, as Wobble's does: the top
+    /// the fastest division, the bottom the slowest, each held to its own range, and the knob
+    /// without a tempo.
+    #[test]
+    fn the_lfos_and_the_tap_motion_sync_on_the_lfo_span() {
+        use mxm_tempo::Division;
+        use nice_plug::params::InternalParamMut;
+        let p = MxmFxBucketVerbParams::default();
+        fn set(param: &impl InternalParamMut, n: f32) {
+            unsafe {
+                let _ = param._internal_set_normalized_value(n);
+            }
+        }
+        assert_eq!(p.lfo(0).rate_hz(Some(120.0)), 0.2, "off is the knob");
+        assert_eq!(p.tap_rate_hz(Some(120.0)), 1.0, "off is the knob");
+        let read = |which: usize, tempo| match which {
+            0 => p.lfo(0).rate_hz(tempo),
+            1 => p.lfo(1).rate_hz(tempo),
+            _ => p.tap_rate_hz(tempo),
+        };
+        for (which, (sync, rate)) in [
+            (&p.lfo1.sync, &p.lfo1.rate),
+            (&p.lfo2.sync, &p.lfo2.rate),
+            (&p.tap_sync, &p.tap_rate),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            set(sync, 1.0);
+            set(rate, 1.0);
+            let top = read(which, Some(120.0));
+            assert!(
+                (top - Division::ThirtySecond.hz(120.0) as f32).abs() < 1e-3,
+                "{top}"
+            );
+            set(rate, 0.0);
+            let bottom = read(which, Some(120.0));
+            assert!(
+                (bottom - Division::FourBars.hz(120.0) as f32).abs() < 1e-4,
+                "{bottom}"
+            );
+            assert_eq!(read(which, None), rate.value(), "no tempo is the knob");
+        }
+    }
+
     /// Plain values either side of a formatter's branch point: the point, and fractions of the
     /// **finer** branch's printed step around it, both halves of its rounding included.
     fn around(point: f32, step: f32) -> impl Iterator<Item = f32> {
@@ -838,7 +1100,11 @@ mod tests {
             // `v2s_ratio`: φ where the three-decimal reading is φ's.
             "ratio" => vec![(1.6175, 0.001), (1.6185, 0.001)],
             // `v2s_hz`: three decimals below a hertz, two from one.
-            "rate" => vec![(1.0, 0.001)],
+            "rate" | "lfo1_rate" | "lfo2_rate" | "tap_rate" => vec![(1.0, 0.001)],
+            // A route's whole percent, either side of its zero.
+            id if crate::routes::route_of(id).is_some_and(|(.., presence)| !presence) => {
+                vec![(-0.005, 0.0001), (0.005, 0.0001)]
+            }
             // `v2s_bias` and the pans: their words where the whole percent rounds to zero.
             "bias" | "a_pan" | "b_pan" => vec![(-0.005, 0.0001), (0.005, 0.0001)],
             // The levels: Off where the tenth of a decibel rounds to the bottom.

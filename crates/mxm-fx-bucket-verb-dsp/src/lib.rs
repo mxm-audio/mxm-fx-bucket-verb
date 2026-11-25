@@ -19,16 +19,31 @@
 //!
 //! Size is the clock. A bigger room is a slower sampler, so it is darker, noisier and grainier, as
 //! the chips are; nothing here sets a delay time apart from a clock.
+//!
+//! # Movement
+//!
+//! Two of the kit's standard LFOs (`mxm-lfo`) reach the ten continuous controls off the Lines card
+//! through the collection's shared routing (`mxm-modulation`, [`routing`]), each along its knob's own
+//! travel ([`travel`]); and the tap motion moves each of the twelve taps' levels to the output on a
+//! random sequence of its own (the brief, §12). Neither changes the room's structure.
 
 #![forbid(unsafe_code)]
 
+#[cfg(any(test, feature = "conformance"))]
+pub mod conformance;
 pub mod matrix;
 pub mod room;
+pub mod routing;
 pub mod tilt;
+pub mod travel;
 
 pub use matrix::{Sign, matrix};
 pub use mxm_bucket_delay_dsp::Line;
 pub use mxm_bucket_delay_dsp::bbd::{FilterMode, TAPS};
+pub use mxm_lfo::LfoShape;
 pub use room::{
-    Activity, Controls, LineDelays, LineReading, PHI, Room, SNAP_K, Shape, delays_in_force,
+    Activity, Controls, LfoControls, LineDelays, LineReading, PHI, Room, SNAP_K, Shape, TAP_RAMP_S,
+    TapMotion, delays_in_force,
 };
+pub use routing::Routing;
+pub use travel::Travel;

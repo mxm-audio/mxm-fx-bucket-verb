@@ -59,6 +59,18 @@ fn key(key: Key, modifiers: Modifiers, pressed: bool, repeat: bool) -> Event {
 #[test]
 fn every_keyboard_gesture_on_every_parameter_leaves_the_editor_standing() {
     let params = MxmFxBucketVerbParams::default();
+    // Every route present, so its slider and its remove are under the cursor too: an absent route
+    // draws nothing at all.
+    for group in params.routes.each() {
+        for source in 0..2 {
+            use nice_plug::params::InternalParamMut;
+            unsafe {
+                let _ = group
+                    .presence_param(source)
+                    ._internal_set_normalized_value(1.0);
+            }
+        }
+    }
     let telemetry = Telemetry::default();
     let host = ApplyingHost;
     let setter = ParamSetter::new(&host);
@@ -117,8 +129,10 @@ fn every_keyboard_gesture_on_every_parameter_leaves_the_editor_standing() {
         Key::ArrowUp,
         Key::ArrowDown,
     ];
-    for _card in 0..12 {
-        for _parameter in 0..16 {
+    // Every card, at least once, and on each more than the most controls one card holds with every
+    // route revealed (the Room and Movement cards, about two dozen).
+    for _card in 0..8 {
+        for _parameter in 0..26 {
             for arrow in arrows {
                 frame(taps(&[key_of(VALUE), arrow, key_of(OUT)]));
                 frame(Vec::new());

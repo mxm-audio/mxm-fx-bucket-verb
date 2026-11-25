@@ -3,8 +3,9 @@
 //!
 //! - **Ratio is visible** as the two lanes' lengths, A over B, and where their marks line up;
 //! - **Size moves both together**, which teaches that one clock drives them;
-//! - **each mark's brightness is its fader** (and its height), so a preset's early reflections read
-//!   at a glance;
+//! - **each mark's brightness is its level in force** (and its height), its fader and the tap motion
+//!   together, from telemetry, so a preset's early reflections read at a glance and the motion is
+//!   seen moving; while the room is quiet there is no level in force and each mark is its fader;
 //! - **the last marks join through the matrix**: each line's return to its own input, weighted by
 //!   the matrix's diagonal, and two crossing returns into the other line's, weighted by Couple, the
 //!   inverted one dashed and marked `−` while Sign is Minus.
@@ -97,6 +98,8 @@ pub struct Feed {
     pub ring: f32,
     pub tempo: Option<f64>,
     pub sample_rate: f32,
+    /// The taps' levels in force, A's then B's, or `None` while the room is quiet.
+    pub levels: Option<[[f32; TAPS]; 2]>,
 }
 
 /// Where on the axis, nought to one, a delay of `t` seconds falls.
@@ -287,17 +290,20 @@ pub fn room(ui: &mut Ui, tokens: &Tokens, params: &MxmFxBucketVerbParams, feed: 
         );
     }
 
-    // The marks: each tap at its delay in force, as bright and as tall as its fader. Off draws them
-    // in the rail's colour.
+    // The marks: each tap at its delay in force, as bright and as tall as its level in force, or
+    // its fader while the room is quiet. Off draws them in the rail's colour.
     for line in 0..2 {
-        let faders = params.taps(line).map(|tap| tap.value().clamp(0.0, 1.0));
+        let levels = match feed.levels {
+            Some(levels) => levels[line].map(|level| level.clamp(0.0, 1.0)),
+            None => params.taps(line).map(|tap| tap.value().clamp(0.0, 1.0)),
+        };
         for (t, &delay) in delays[line].taps_s.iter().enumerate() {
             let at = x(delay);
-            let half = 0.5 * (MARK_CLOSED + (MARK_OPEN - MARK_CLOSED) * faders[t]);
+            let half = 0.5 * (MARK_CLOSED + (MARK_OPEN - MARK_CLOSED) * levels[t]);
             let colour = if off {
                 tokens.track
             } else {
-                tokens.accent.gamma_multiply(0.25 + 0.75 * faders[t])
+                tokens.accent.gamma_multiply(0.25 + 0.75 * levels[t])
             };
             painter.line_segment(
                 [pos2(at, lanes[line] - half), pos2(at, lanes[line] + half)],

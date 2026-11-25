@@ -18,6 +18,14 @@
 //! Size and Rate select a division while their syncs follow the host, and the panel has to name it.
 //! A tempo reaches a plugin only inside `process`, so it comes through here.
 //!
+//! # The taps' levels in force
+//!
+//! The brief's §8 and §12: each mark's brightness and height is its tap's level in force, its fader
+//! and the tap motion together, which only the audio thread knows. Written once a block from the
+//! room (`Room::tap_levels`); **while the room is quiet there are none**, and the display draws the
+//! faders, which is what each tap starts from. A host that stops calling a quiet plugin leaves it
+//! so, because its last block was a quiet one: a fader moved meanwhile is drawn where it is.
+//!
 //! # The host's rate
 //!
 //! The room holds its faster line under a multiple of the host's rate, so the delays in force at a
@@ -27,7 +35,9 @@
 //! the display's own size is a constant beside its drawing.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use mxm_fx_bucket_verb_dsp::TAPS;
 
 #[derive(Debug)]
 pub struct Telemetry {
@@ -41,6 +51,10 @@ pub struct Telemetry {
     tempo: mxm_tempo::TempoCell,
     /// The rate the room runs at, in hertz, as `f32` bits: overwritten at activation, never cleared.
     sample_rate: AtomicU32,
+    /// Each tap's level in force, A's six then B's, as `f32` bits, and whether there are any: not a
+    /// meter, overwritten each block and never cleared on read.
+    levels: [[AtomicU32; TAPS]; 2],
+    levels_live: AtomicBool,
 }
 
 impl Default for Telemetry {
@@ -56,6 +70,8 @@ impl Telemetry {
             ring: AtomicU32::new(0),
             tempo: mxm_tempo::TempoCell::new(),
             sample_rate: AtomicU32::new(crate::DEFAULT_SAMPLE_RATE.to_bits()),
+            levels: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU32::new(0))),
+            levels_live: AtomicBool::new(false),
         }
     }
 
@@ -111,6 +127,36 @@ impl Telemetry {
     pub fn sample_rate(&self) -> f32 {
         f32::from_bits(self.sample_rate.load(Ordering::Relaxed))
     }
+
+    /// The taps' levels in force this block, or `None` while the room is quiet. A level that is not
+    /// finite is no level: it is drawn as nothing.
+    pub fn publish_levels(&self, levels: Option<[[f32; TAPS]; 2]>) {
+        if let Some(levels) = levels {
+            for (cells, line) in self.levels.iter().zip(levels) {
+                for (cell, level) in cells.iter().zip(line) {
+                    let level = if level.is_finite() {
+                        level.clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    };
+                    cell.store(level.to_bits(), Ordering::Relaxed);
+                }
+            }
+        }
+        self.levels_live.store(levels.is_some(), Ordering::Relaxed);
+    }
+
+    /// The taps' levels the audio thread last put in force, or `None` before one has and while the
+    /// room is quiet, when each tap stands at its fader.
+    pub fn tap_levels(&self) -> Option<[[f32; TAPS]; 2]> {
+        self.levels_live.load(Ordering::Relaxed).then(|| {
+            std::array::from_fn(|line| {
+                std::array::from_fn(|t| {
+                    f32::from_bits(self.levels[line][t].load(Ordering::Relaxed))
+                })
+            })
+        })
+    }
 }
 
 #[cfg(test)]
@@ -138,6 +184,29 @@ mod tests {
         t.publish_sample_rate(f32::NAN);
         t.publish_sample_rate(0.0);
         assert_eq!(t.sample_rate(), 96_000.0, "reading it must not clear it");
+    }
+
+    /// **The levels are the ones in force**, not a meter: none before a block and while the room is
+    /// quiet, held to nought to one, and not cleared by reading them.
+    #[test]
+    fn the_levels_are_the_ones_in_force() {
+        let t = Telemetry::new();
+        assert_eq!(t.tap_levels(), None, "no block has run yet");
+        let mut levels = [[0.25; TAPS]; 2];
+        levels[1][5] = 3.0;
+        levels[0][2] = f32::NAN;
+        t.publish_levels(Some(levels));
+        let read = t.tap_levels().expect("a running room's levels");
+        assert_eq!(
+            read,
+            t.tap_levels().unwrap(),
+            "reading them must not clear them"
+        );
+        assert_eq!(read[0][0], 0.25);
+        assert_eq!(read[1][5], 1.0);
+        assert_eq!(read[0][2], 0.0);
+        t.publish_levels(None);
+        assert_eq!(t.tap_levels(), None, "a quiet room has none");
     }
 
     #[test]

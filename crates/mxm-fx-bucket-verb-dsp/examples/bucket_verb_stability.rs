@@ -5,14 +5,22 @@
 //! decay.
 //!
 //! A case passes when its wet falls through 60 dB at no less than the T60 law's rate (its fitted T60
-//! within `TOL` of the largest Decay the quiet saw) and its DC stays under `DC_MAX`.
+//! within `TOL` of the largest Decay the quiet saw, the longest its routes can reach where an LFO
+//! moves Decay) and its DC stays under `DC_MAX`.
+//!
+//! **P7's cases** (`lfo-*`): both LFOs at the ends of their amounts on Decay, Size and Couple, each
+//! alone and all three at once, fast (a 20 Hz square and sample and hold, the shapes that jump) and
+//! slow (0.02 Hz sine and smooth random, the bottom of the LFOs' range), on the same loudest room.
 //!
 //! `cargo run --release --example bucket_verb_stability -- <out.tsv>`
 
 #[path = "support/mod.rs"]
 mod support;
 
-use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, Line, Room, Shape, Sign, TAPS};
+use mxm_fx_bucket_verb_dsp::routing::{source, target};
+use mxm_fx_bucket_verb_dsp::{
+    Controls, FilterMode, LfoShape, Line, Room, Shape, Sign, TAPS, travel,
+};
 use std::fmt::Write as _;
 use support::*;
 
@@ -41,6 +49,37 @@ struct Case {
     shape: Shape,
     c: Controls,
     auto: Auto,
+}
+
+/// The longest Decay `c`'s routes can reach from its knob: the knob where nothing routes it.
+fn decay_reach(c: &Controls) -> f64 {
+    if c.routing.routed(target::DECAY) {
+        let reach =
+            travel::of(target::DECAY).moved(c.decay_s as f32, c.routing.swing(target::DECAY));
+        c.decay_s.max(reach as f64)
+    } else {
+        c.decay_s
+    }
+}
+
+/// `base` with both LFOs at the ends of their amounts, +100 % and −100 %, on each of `targets`, at
+/// their fastest or slowest.
+fn lfos(base: Controls, targets: &[usize], fast: bool) -> Controls {
+    let mut c = base;
+    let (rate, shapes) = if fast {
+        (20.0, [LfoShape::Square, LfoShape::SampleAndHold])
+    } else {
+        (0.02, [LfoShape::Sine, LfoShape::SmoothRandom])
+    };
+    for (s, shape) in [source::LFO1, source::LFO2].into_iter().zip(shapes) {
+        c.lfo[s].rate_hz = rate;
+        c.lfo[s].shape = shape;
+    }
+    for &t in targets {
+        c.routing.present[t] = [true, true];
+        c.routing.amounts[t] = [1.0, -1.0];
+    }
+    c
 }
 
 /// A slow triangle, 0..1..0 over `period` seconds.
@@ -207,6 +246,24 @@ fn cases() -> Vec<Case> {
     ] {
         push(format!("auto-{auto:?}").to_lowercase(), s0, base, auto);
     }
+    // P7: the LFOs at their extremes on Decay, Size and Couple.
+    let all = [target::DECAY, target::SIZE, target::COUPLE];
+    for (tag, targets) in [
+        ("decay", &all[..1]),
+        ("size", &all[1..2]),
+        ("couple", &all[2..]),
+        ("all", &all[..]),
+    ] {
+        for fast in [true, false] {
+            let speed = if fast { "fast" } else { "slow" };
+            push(
+                format!("lfo-{tag}-{speed}"),
+                s0,
+                lfos(base, targets, fast),
+                Auto::None,
+            );
+        }
+    }
     out
 }
 
@@ -235,7 +292,7 @@ fn run(case: &Case, excitation: &str) -> Outcome {
             room.set_controls(&c);
         }
         if i >= n_ex {
-            t_max = t_max.max(c.decay_s);
+            t_max = t_max.max(decay_reach(&c));
             let rd = room.readings();
             lap_max = lap_max.max(rd[0].loop_s.max(rd[1].loop_s));
         }

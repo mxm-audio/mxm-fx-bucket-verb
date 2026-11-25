@@ -17,8 +17,9 @@ individual delays, the room's early reflections.
 noisier and grainier. There is no room size apart from a clock.
 
 **Today it is the plugin and its panel**: four cards, Room, Lines, Chip and Movement, and the room
-drawn above them, both lines' echoes on one time scale at the delays in force. Twenty-four factory
-presets in four groups of six: Echoes, Corridors, Rooms, and Rings and warble.
+drawn above them, both lines' echoes on one time scale at the delays in force, each as bright as it
+is loud. Two LFOs reach the room's controls, and a motion moves each echo on its own. Twenty-four
+factory presets in four groups of six: Echoes, Corridors, Rooms, and Rings and warble.
 
 ## The controls
 
@@ -51,6 +52,21 @@ place. By default each line's last echo alone, A left and B right.
 
 **Mix** — the dry alone at 0, the room alone at 100 %; 35 % to start. At 0 the effect is off and
 costs nothing.
+
+## Movement
+
+**LFO 1 and LFO 2** — two slow movers on the Movement card, each a **Rate** (0.02 to 20 Hz, or a
+note value with its **sync**) and a **Shape**: sine, triangle, saw up, saw down, square, sample and
+hold, smooth random. Neither moves anything until you route it: under each of the ten controls off
+the Lines card (Size, Ratio, Couple, Decay, Bias, Drive, Tone, Wobble, Rate and Mix), **‹ modulate ›**
+adds a row for an LFO, whose depth is a percent of that control's whole travel either way, and its
+cross takes it away again. An LFO on Size bends the room's pitch as Wobble does; one on Mix never
+turns the effect off.
+
+**Motion, Rate, Rate sync and Smooth** — on the Lines card, the tap motion: each of the twelve echoes'
+levels wanders from its fader by up to **Motion**, every echo on a random path of its own, taking a
+new value at **Rate**; **Smooth** turns each jump into a glide. A closed echo opens and an open one
+dips, so one echo becomes a moving cluster of reflections, and the room itself is never touched.
 
 ## Credit
 

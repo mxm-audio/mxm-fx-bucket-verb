@@ -3,7 +3,8 @@ name = "mxm-fx-bucket-verb-dsp"
 description = "DSP for mxm-fx-bucket-verb: two of mxm-bucket-delay's bucket brigade lines joined into a room"
 version.workspace = true
 edition.workspace = true
-# Its runtime dependencies are the delay's device (1.87) and mxm-dsp: no GUI floor here.
+# Its runtime dependencies are the delay's device (1.87), mxm-dsp and the kit's LFO and routing
+# (both 1.87): no GUI floor here.
 rust-version = "1.87"
 license.workspace = true
 authors.workspace = true
@@ -12,6 +13,16 @@ repository.workspace = true
 [dependencies]
 mxm-bucket-delay-dsp.workspace = true
 mxm-dsp.workspace = true
+# The two LFOs and the tap motion are the kit's standard LFO; the routes are the shared routing's
+# (the brief, §12): `mxm-modulation` has no dependencies, `mxm-lfo` only `mxm-rng`.
+mxm-lfo.workspace = true
+mxm-modulation.workspace = true
+
+[features]
+# `src/conformance.rs`: this room's routing as the modulation standard checks it. Enable it only from
+# `[dev-dependencies]` (the plugin's tests hold its route parameters to it), so no shipped graph
+# carries it.
+conformance = ["mxm-modulation/conformance"]
 
 [dev-dependencies]
 # The delay's test-only noiseless twin (`Bbd::silence_noise`); resolver 3 keeps this feature out of
@@ -19,3 +30,5 @@ mxm-dsp.workspace = true
 mxm-bucket-delay-dsp = { workspace = true, features = ["test-hooks"] }
 mxm-classic-verb-fit.workspace = true
 mxm-rng.workspace = true
+# The modulation standard's checks, for this crate's own tests (`src/conformance.rs`).
+mxm-modulation = { workspace = true, features = ["conformance"] }

@@ -1,7 +1,8 @@
 # NOTES — crates/mxm-fx-bucket-verb-dsp
 
 The measurements and reasoning behind [AGENTS.md](AGENTS.md)'s contracts. P1 of ops'
-`plans/plan-mxm-fx-bucket-verb.md`, 2026-11-25, at 48 kHz, read from the three examples.
+`plans/plan-mxm-fx-bucket-verb.md`, 2026-11-25, at 48 kHz, read from the three examples; P7's
+movement at the end.
 
 ## The decay law holds, and the chips darken each lap
 
@@ -58,7 +59,7 @@ every lap. The module that prompted this has none either (`research:effects/eric
 Drive 8, each residual (noise off) against the floor of an idle render at the same settings and
 automation, 50 ms windowed RMS, 10 dB margin, through to the end. Every case reached its floor; the
 largest K was 1.62 (Size 200 ms), so K = 2.025 with the 1.25 headroom; unchanged when the taps' mix
-and the compander left. P3 pins it.
+and the compander left. P3 pins it, and P7's movement left it where it was (below).
 
 ## What the sheets show that P1's numbers do not
 
@@ -79,3 +80,64 @@ clock moves was about 3 % and the rest the exponentials, powers and sines of the
 the controls' values every `CONTROL_EVERY` samples brought the 1024 to 5.4 % and the others to 8.0 %:
 at the cap what remains is the bucket brigade itself, three and a half ticks a host sample through
 three filters a line. The budget is 15 %, about twice that.
+
+**Moving** (P7, 2026-11-25): the same room with both LFOs at 20 Hz routed to all ten targets (Size's
+routes pushing it into its floor, so the clocks stay at the cap) and the tap motion at full and
+20 Hz: means of 4.1 % (1024), 6.1 % (3328) and 6.2 % (4096), the worst single block 12.3 %, beside
+the still room's 5.3, 7.7 and 7.6 % in the same run. The routes and the twelve tap LFOs cost nothing
+the measurement can see at the cap; why the moving room came out below the still one was not chased.
+
+## Where a route enters the room
+
+**The knob's own path** (P7b): an LFO is a hand on the knob, so its offset is added to the value the
+knob hands the room and goes where the knob goes. Couple, Decay, Tone, Drive, Wobble and Mix
+multiply or shape the signal and the room smooths them over 20 ms, so a square or a sample and hold
+on one of them is smoothed by that too and never clicks; the cost is depth at the top of the LFOs'
+range (a one-pole of 20 ms passes about a third of a 20 Hz swing). Bias and Wobble's Rate the room
+takes as they are, so their routes do too.
+
+**The clocks after their glides.** The brief puts Size's route after the glide, so an LFO bends the
+clock as Wobble does rather than being smoothed away by an 80 ms glide. **Ratio glides the same way
+and is B's clock, so its route goes after its glide too**: P7's call, by the brief's own reason.
+
+**The amounts are smoothed in the room**, at the controls' 20 ms, as every target is, and a route
+that becomes present is armed at its depth (mxm-mono-01's rule), so an automated amount does not
+zipper and a re-added route does not slide in. The parameters' own smoothers are zero-length.
+
+**Zero is the identity, not a trip along the travel.** Normalising a value and back does not return
+it to the bit for most of a travel, so where a target's offset is exactly zero the room takes the
+knob's value itself: an unrouted room and a route at amount zero are P6's room. Falsified before
+trusted: with every routed target taking the trip, `a_route_at_amount_zero_is_no_route_to_the_bit`
+fails at Size.
+
+## The LFOs hold still while the room is quiet
+
+"Free-running, never restarted by the input" (the brief, §12): nothing in the room's activity
+restarts them. While it is Idle or Off nothing they move is heard and the core is not run, so they
+hold their phase rather than make the quiet room cost anything, and go on from it at the wake. A
+host's reset or an activation starts them from their seeds, so a render is repeatable.
+
+## The snap waits for the reach
+
+A modulated Decay's longest is its knob moved by every present amount's magnitude at once, every
+LFO at its peak (`Routing::swing`), the larger of the amount set and the amount the room's smoother
+holds, so an amount turned down is not trusted before the smoother is. With no route on Decay it
+is the Decay in force, P3's.
+
+## P7's measurements (2026-11-25)
+
+- **An unrouted room is P6's to the bit**: the twenty-four factory presets rendered through the
+  plugin (`bucket_verb_preset_renders`) at `ebc98bc` and after P7, 96 renders and the four dry
+  sounds, compared byte for byte: none differs.
+- **Stability** (`bucket_verb_stability`, `lfo-*`): both LFOs at ±100 % on Decay, Size and Couple,
+  alone and together, at 20 Hz (square, sample and hold) and 0.02 Hz (sine, smooth random), on the
+  loudest room (Decay 20 s, Drive +18 dB): all pass with every P1 case, 92 rows; the fitted T60 is
+  0.10–0.22 of the longest Decay reached for the fast cases and 0.40–0.44 for the slow, DC under
+  4e-4.
+- **The snap** (`bucket_verb_snap_calibration`, `lfo-*`): 20 Hz square and sample and hold LFOs on
+  Size and Decay at +100 %, each and both, the tap motion at full, at Init's taps and the ladder's:
+  every case reached its floor, at K 0.04–0.13 of the 20 s the routes reach, and at most 1.32 of the
+  knob's 2 s; the largest K is still Size 200 ms's 1.62, so **`SNAP_K` stays 2.025**. Every P3 row
+  of the table is unchanged.
+- **Falsified before trusted**: the loop test fails with the gain scaled by Motion, the taps test
+  with every tap set off at phase nought, the amount-zero test as above.

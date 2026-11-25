@@ -125,4 +125,4 @@ clap-validator validate "$CARGO_TARGET_DIR/bundled/mxm-fx-bucket-verb.clap"
 
 | Doc | Scope |
 |---|---|
-| [`mxm-fx-bucket-verb/AGENTS.md`](mxm-fx-bucket-verb/AGENTS.md) | Identity, thirty-two parameters, the room's targets and activity, layouts, presets, telemetry, the editor and the host tests |
+| [`mxm-fx-bucket-verb/AGENTS.md`](mxm-fx-bucket-verb/AGENTS.md) | Identity, the brief's thirty-two parameters and §12's fifty for the movement, the room's targets and activity, layouts, presets, telemetry, the editor and the host tests |

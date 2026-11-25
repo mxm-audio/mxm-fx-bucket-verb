@@ -649,4 +649,43 @@ fn process_allocates_nothing() {
     ARMED.with(|a| a.set(false));
     assert_eq!(COUNT.with(|c| c.get()), 0);
     assert_eq!(room.activity(), Activity::Idle);
+
+    // And moving (the brief, §12): both LFOs routed to every target, the tap motion at full, the
+    // routes changed and removed while it runs.
+    use mxm_fx_bucket_verb_dsp::routing::{SOURCES, TARGETS};
+    let mut moving = Controls::default();
+    for t in 0..TARGETS {
+        for s in 0..SOURCES {
+            moving.routing.present[t][s] = true;
+            moving.routing.amounts[t][s] = if s == 0 { 0.4 } else { -0.3 };
+        }
+    }
+    moving.lfo[0].shape = mxm_fx_bucket_verb_dsp::LfoShape::SampleAndHold;
+    moving.lfo[1].rate_hz = 19.0;
+    moving.motion.depth = 1.0;
+    moving.motion.rate_hz = 15.0;
+    let mut room = room_at(FS, Shape::default(), &moving, false);
+    ARMED.with(|a| a.set(true));
+    for n in 0..secs(3.0, FS) {
+        if n == secs(0.5, FS) {
+            moving.routing.present[3] = [false; SOURCES];
+            room.set_controls(&moving);
+        }
+        if n == secs(1.0, FS) {
+            room.set_controls(&Controls::default());
+        }
+        if n == secs(1.5, FS) {
+            room.set_controls(&moving);
+        }
+        let x = if n < secs(2.0, FS) {
+            rng.next() * 0.4
+        } else {
+            0.0
+        };
+        room.process(x, x, true);
+        let _ = room.tail_samples();
+        let _ = room.tap_levels();
+    }
+    ARMED.with(|a| a.set(false));
+    assert_eq!(COUNT.with(|c| c.get()), 0, "the moving room allocated");
 }

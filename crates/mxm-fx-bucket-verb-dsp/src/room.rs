@@ -3,6 +3,26 @@
 //! With the activity contract (ops' `plans/plan-mxm-fx-bucket-verb.md`, P3): Mix at zero is Off, the
 //! dry to the bit and no core run; a room with nothing to do is Idle; a tail parks on the snap's
 //! calibrated wait after the input stops; a structural change fades the wet out and back in.
+//!
+//! # Movement (the brief, §12)
+//!
+//! **Two LFOs**, the kit's standard one, free-running at the control rate and never restarted by
+//! the input, reach the ten targets through their routes (`crate::routing`). **A route moves its
+//! target where the knob moves it**: its offset, a fraction of the target's travel
+//! (`crate::travel`), is added to the value the knob hands the room and held to the travel, and
+//! from there takes the knob's own path: through the room's smoother where the room smooths that
+//! control (Couple, Decay, Tone, Drive, Wobble, Mix), unsmoothed where the room takes the knob
+//! unsmoothed (Bias, Rate). **The two clocks are the exception**: Size and Ratio are moved after their glide,
+//! so an LFO bends the clock as Wobble does, its pitch the chips' own, and is not smoothed away.
+//! **Off is the Mix knob at zero, unmodulated**, and the tail and the snap wait for the longest
+//! Decay the routes can reach.
+//!
+//! **The tap motion**: twelve more LFOs, one a tap, each its own seed, sharing a rate and set off
+//! at phases k/12, read through the random glide; each adds to its tap's smoothed fader, held to
+//! nought to one, so it moves only what the taps send to the output and never the room's feed.
+//!
+//! With no route present and Motion at zero the room runs exactly the arithmetic it ran before
+//! either existed, to the bit.
 
 use mxm_bucket_delay_dsp::bbd::{
     BIAS_OFFSET, BIAS_THD_MULTIPLIER, FilterMode, STAGES_PER_CLOCK_PERIOD, TAPS, nonlinearity,
@@ -10,10 +30,13 @@ use mxm_bucket_delay_dsp::bbd::{
 use mxm_bucket_delay_dsp::unit::{FADE_S, SNAP_HOLD_S, SNAP_LEVEL};
 use mxm_bucket_delay_dsp::{Bbd, CLOCK_MAX_HZ, CLOCK_MIN_HZ, Clock, Line};
 use mxm_dsp::guard::{finite_or, flush};
+use mxm_lfo::{Lfo, LfoShape};
 use std::f64::consts::{FRAC_PI_4, TAU};
 
 use crate::matrix::{Sign, matrix};
+use crate::routing::{Graph, Routing, SOURCES, TARGETS, target};
 use crate::tilt::Tilt;
+use crate::travel::{self, Travel};
 
 /// The golden ratio, Ratio's default: the hardest number to approximate with a fraction, so the two
 /// lines' echoes coincide as rarely as they can.
@@ -63,6 +86,39 @@ pub const SNAP_K: f64 = 2.025;
 
 /// The mix under which a room headed for zero is Off: from there the output is the dry to the bit.
 const OFF_MIX: f64 = 1e-4;
+
+/// The tap motion's shortest glide, seconds: at Smooth zero each tap steps to its new value over
+/// this, a sample and hold kept from clicking (the brief, §12). **Chosen**, the brief's 2 ms.
+pub const TAP_RAMP_S: f64 = 0.002;
+
+/// Where a Motion smoother headed for zero lands on it, a fraction of a fader's travel (−120 dB), so
+/// Motion back at zero is the still room to the bit again rather than an ever-smaller motion.
+/// **Chosen**, far under anything a fader's level could make heard.
+const MOTION_FLOOR: f64 = 1e-6;
+
+/// The two LFOs' seeds, for their random shapes.
+const LFO_SEEDS: [u32; SOURCES] = [0x4c46_4f31, 0x4c46_4f32];
+
+/// The tap motion's seeds, A's six then B's: **each tap its own**, so no two taps' sequences are
+/// alike (the brief, §12: "the actual values should not come from one LFO").
+const MOTION_SEEDS: [[u32; TAPS]; 2] = [
+    [
+        0x7a91_0c33,
+        0x15e2_77d9,
+        0xc04b_3a6f,
+        0x9d17_e2a5,
+        0x3b6c_5f01,
+        0xe8a3_14bd,
+    ],
+    [
+        0x56f0_9b27,
+        0xa1d4_c86b,
+        0x2e89_03f5,
+        0xf3c7_6a19,
+        0x6b25_d18f,
+        0x8e5a_4fc3,
+    ],
+];
 
 /// What the room is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,10 +199,47 @@ pub struct Controls {
     pub level: [f32; 2],
     /// −1 left .. 1 right.
     pub pan: [f32; 2],
+    /// The two LFOs: each one's rate in force (its sync resolved) and its shape.
+    pub lfo: [LfoControls; SOURCES],
+    /// The routes from the LFOs to the ten targets.
+    pub routing: Routing,
+    /// The tap motion.
+    pub motion: TapMotion,
+}
+
+/// One LFO's settings.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LfoControls {
+    /// Hertz, its sync resolved.
+    pub rate_hz: f32,
+    pub shape: LfoShape,
+}
+
+/// The tap motion's settings, the twelve taps' shared panel (the brief, §12).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TapMotion {
+    /// How far each tap's level moves from its fader, up and down, 0..1 of its travel.
+    pub depth: f32,
+    /// How often each tap takes a new value, hertz, its sync resolved.
+    pub rate_hz: f32,
+    /// 0: a step to each new value over [`TAP_RAMP_S`]; 1: a glide across the whole step.
+    pub smooth: f32,
+}
+
+impl Default for TapMotion {
+    /// Still, at the brief's 1 Hz and Smooth 0.
+    fn default() -> Self {
+        Self {
+            depth: 0.0,
+            rate_hz: 1.0,
+            smooth: 0.0,
+        }
+    }
 }
 
 impl Default for Controls {
-    /// Init: the joined room in the plan's terms.
+    /// Init: the joined room in the plan's terms, the LFOs at the brief's rates and Sine, no route
+    /// present and the taps still (the brief, *Init*: the LFOs run, moving nothing).
     fn default() -> Self {
         let last = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0];
         Self {
@@ -165,6 +258,18 @@ impl Default for Controls {
             taps: [last, last],
             level: [1.0, 1.0],
             pan: [-1.0, 1.0],
+            lfo: [
+                LfoControls {
+                    rate_hz: 0.2,
+                    shape: LfoShape::Sine,
+                },
+                LfoControls {
+                    rate_hz: 0.13,
+                    shape: LfoShape::Sine,
+                },
+            ],
+            routing: Routing::new(),
+            motion: TapMotion::default(),
         }
     }
 }
@@ -282,7 +387,7 @@ fn base_clock_range(ratio: f64, sample_rate: f64) -> (f64, f64) {
 }
 
 /// What one line hands the room after a sample, for tests and examples.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct LineReading {
     pub clock_hz: f64,
     /// The loop delay the decay gain is set from, seconds.
@@ -323,13 +428,25 @@ pub struct Room {
     /// The values the controls set, and the samples until they are set again.
     ctl: Ctl,
     ctl_count: usize,
+    /// The two LFOs, free-running at the control rate while the room runs.
+    lfos: [Lfo; SOURCES],
+    /// The routes in force, compacted.
+    graph: Graph,
+    /// Each target's travel, its parameter's own.
+    travels: [Travel; TARGETS],
+    /// Each route's amount, smoothed as every control is; only a present route's is moved.
+    amounts: [[Smooth; SOURCES]; TARGETS],
+    /// The tap motion: one LFO a tap, A's six then B's.
+    motion_lfos: [[Lfo; TAPS]; 2],
+    motion: Smooth,
+    /// Each tap's level in force as of the last control period: its smoothed fader, moved.
+    levels: [[f32; TAPS]; 2],
 }
 
 /// What `Room::control` sets for the samples until it runs again.
 #[derive(Debug, Clone, Copy, Default)]
 struct Ctl {
     clocks: [f64; 2],
-    decay_s: f64,
     g: [f32; 2],
     m: [[f32; 2]; 2],
     tone: f32,
@@ -337,6 +454,11 @@ struct Ctl {
     out_gain: [f32; 2],
     /// Each line's gains into left and right.
     pan: [[f32; 2]; 2],
+    /// Mix's target as its routes move it, read only where they do (`mix_moved`).
+    mix: f64,
+    mix_moved: bool,
+    /// The longest Decay the routes can reach from here: what the tail and the snap wait for.
+    decay_reach_s: f64,
 }
 
 const SEEDS: [u32; 2] = [0x1234_5678, 0x9abc_def1];
@@ -344,6 +466,27 @@ const SEEDS: [u32; 2] = [0x1234_5678, 0x9abc_def1];
 fn stages_to_periods(stages: usize) -> f64 {
     // The device's own rounding (`bbd.rs`, `ticks_from_stages`).
     (((stages + STAGES_PER_CLOCK_PERIOD / 2) / STAGES_PER_CLOCK_PERIOD).max(1)) as f64
+}
+
+/// `plain` moved `offset` of its travel, or **`plain` itself, to the bit, where nothing moves it**:
+/// the identity that keeps an unrouted room, and a route at amount zero, the room P6 heard.
+#[inline]
+fn moved(travel: Travel, plain: f32, offset: f32) -> f32 {
+    if offset == 0.0 {
+        plain
+    } else {
+        travel.moved(plain, offset)
+    }
+}
+
+/// [`moved`], for a control the room holds in `f64`.
+#[inline]
+fn moved64(travel: Travel, plain: f64, offset: f32) -> f64 {
+    if offset == 0.0 {
+        plain
+    } else {
+        travel.moved(plain as f32, offset) as f64
+    }
 }
 
 impl Room {
@@ -396,7 +539,37 @@ impl Room {
             snap: true,
             ctl: Ctl::default(),
             ctl_count: 0,
+            lfos: LFO_SEEDS.map(Lfo::new),
+            graph: {
+                let mut graph = Graph::new();
+                graph.set_topology(&c.routing);
+                graph
+            },
+            travels: travel::all(),
+            amounts: c
+                .routing
+                .amounts
+                .map(|a| a.map(|v| Smooth::new(v as f64, SMOOTH_S, control_rate))),
+            motion_lfos: Self::motion_lfos(),
+            motion: Smooth::new(
+                c.motion.depth.clamp(0.0, 1.0) as f64,
+                SMOOTH_S,
+                control_rate,
+            ),
+            levels: c.taps.map(|line| line.map(|t| t.clamp(0.0, 1.0))),
         }
+    }
+
+    /// The tap motion's twelve LFOs at their seeds, **tap k of the twelve set off at k/12 of a
+    /// step**, so they never change together.
+    fn motion_lfos() -> [[Lfo; TAPS]; 2] {
+        std::array::from_fn(|line| {
+            std::array::from_fn(|t| {
+                let mut lfo = Lfo::new(MOTION_SEEDS[line][t]);
+                lfo.set_phase((line * TAPS + t) as f32 / (2 * TAPS) as f32);
+                lfo
+            })
+        })
     }
 
     /// **For measuring harnesses only** (P1's stability cases and the snap's calibration measure with
@@ -427,6 +600,12 @@ impl Room {
             s.level.v = c.level[i].max(0.0) as f64;
             s.pan.v = c.pan[i].clamp(-1.0, 1.0) as f64;
         }
+        for (smooth, amount) in self.amounts.iter_mut().zip(&c.routing.amounts) {
+            for (s, a) in smooth.iter_mut().zip(amount) {
+                s.v = *a as f64;
+            }
+        }
+        self.motion.v = c.motion.depth.clamp(0.0, 1.0) as f64;
     }
 
     /// Empty the lines and everything after them, and apply a waiting structural change.
@@ -501,7 +680,19 @@ impl Room {
         (n > 0.0).then(|| u.map(|v| v.max(0.0) / n))
     }
 
+    /// The targets the room follows. A route that has just become present arrives at the depth it
+    /// holds rather than sliding up to it (mxm-mono-01's `arm`), as one re-added must.
     pub fn set_controls(&mut self, c: &Controls) {
+        if c.routing.present != self.target.routing.present {
+            self.graph.set_topology(&c.routing);
+            for t in 0..TARGETS {
+                for s in 0..SOURCES {
+                    if c.routing.present[t][s] && !self.target.routing.present[t][s] {
+                        self.amounts[t][s].v = c.routing.amounts[t][s] as f64;
+                    }
+                }
+            }
+        }
         self.target = *c;
     }
 
@@ -519,12 +710,16 @@ impl Room {
         }
     }
 
-    /// Clear everything the room holds: it is Idle, as a new one is.
+    /// Clear everything the room holds: it is Idle, as a new one is, and its LFOs and the tap
+    /// motion start again from their seeds. **Only here**: a park, a wake or a structural change
+    /// never restarts them.
     pub fn reset(&mut self) {
         self.empty();
         self.activity = Activity::Idle;
         self.fade = 1.0;
         self.fade_to = 1.0;
+        self.lfos = LFO_SEEDS.map(Lfo::new);
+        self.motion_lfos = Self::motion_lfos();
     }
 
     /// The lines themselves, for tests and examples (the noiseless twin: `Bbd::silence_noise`, under
@@ -539,8 +734,70 @@ impl Room {
         self.readings
     }
 
+    /// **Each tap's level in force**, A's six then B's: its smoothed fader with the tap motion's move,
+    /// 0..1, as of the last control period, for the display's marks. `None` while the room is Idle
+    /// or Off, when nothing moves the taps and each will start from its fader.
+    pub fn tap_levels(&self) -> Option<[[f32; TAPS]; 2]> {
+        (self.activity == Activity::Running).then_some(self.levels)
+    }
+
     pub fn shape(&self) -> Shape {
         self.shape
+    }
+
+    /// The two LFOs read and moved on one control period, and every target's offset from its
+    /// routes, a fraction of its travel: **exactly zero where nothing is routed**, so an unrouted
+    /// target takes the knob's value to the bit. The LFOs move whether or not anything reads them:
+    /// they are free-running.
+    fn offsets(&mut self, dt: f32) -> [f32; TARGETS] {
+        let c = &self.target;
+        let mut values = [0f32; SOURCES];
+        for ((value, lfo), settings) in values.iter_mut().zip(&mut self.lfos).zip(&c.lfo) {
+            *value = lfo.advance(settings.shape, settings.rate_hz, dt);
+        }
+        let mut offsets = [0f32; TARGETS];
+        if !self.graph.any_live() {
+            return offsets;
+        }
+        // Only a present route's amount is smoothed; an absent one's is never read.
+        let mut amounts = [[0f32; SOURCES]; TARGETS];
+        for (t, row) in amounts.iter_mut().enumerate() {
+            for (s, amount) in row.iter_mut().enumerate() {
+                if c.routing.present[t][s] {
+                    let to = finite_or(c.routing.amounts[t][s], 0.0).clamp(-1.0, 1.0);
+                    *amount = self.amounts[t][s].next(to as f64) as f32;
+                }
+            }
+        }
+        self.graph.begin_sample();
+        for (source, value) in values.into_iter().enumerate() {
+            self.graph.write(source, value);
+        }
+        for (t, offset) in offsets.iter_mut().enumerate() {
+            if self.graph.routed(t) {
+                *offset = self.graph.sum(t, &amounts);
+            }
+        }
+        offsets
+    }
+
+    /// **The longest Decay the routes can reach from the knob**, every source at its peak, and never
+    /// less than the Decay in force: what the tail and the snap wait for (the brief, §12), so a
+    /// modulated Decay is never cut short. The Decay in force itself where nothing routes it.
+    fn decay_reach(&self, decay_s: f64) -> f64 {
+        let c = &self.target;
+        if !self.graph.routed(target::DECAY) {
+            return decay_s;
+        }
+        let swing: f32 = (0..SOURCES)
+            .filter(|&s| c.routing.present[target::DECAY][s])
+            .map(|s| {
+                let held = c.routing.amounts[target::DECAY][s].abs();
+                held.max(self.amounts[target::DECAY][s].v.abs() as f32)
+            })
+            .sum();
+        let reach = self.travels[target::DECAY].moved(c.decay_s as f32, swing) as f64;
+        decay_s.max(reach)
     }
 
     /// Every value the controls set, once each `CONTROL_EVERY` samples: the clocks, the gains, the
@@ -548,49 +805,93 @@ impl Room {
     fn control(&mut self) {
         let c = self.target;
         let sr = self.sample_rate as f64;
-        // The clocks: one base, A's, carrying Size, the glide and Wobble; B's derived from it.
+        let dt = (CONTROL_EVERY as f64 / sr) as f32;
+        let off = self.offsets(dt);
+        let tr = self.travels;
+        // The clocks: one base, A's, carrying Size, the glide and Wobble; B's derived from it. Size
+        // and Ratio are moved after their glides (the brief, §12): an LFO bends the clock as Wobble
+        // does, its pitch the chips' own, and the glide does not smooth it away.
         let ratio = 2f64.powf(self.ratio_log2.next(c.ratio.max(1e-3).log2()));
+        let ratio = moved64(tr[target::RATIO], ratio, off[target::RATIO]);
         let mut base_log2 = self
             .base_log2
             .next(Self::base_target(self.shape.chip, c.size_s));
-        let depth = self.wobble.next(c.wobble.clamp(0.0, 1.0) as f64);
+        if off[target::SIZE] != 0.0 {
+            let glided = self.shape.chip.stages() as f64
+                / (STAGES_PER_CLOCK_PERIOD as f64 * 2f64.powf(base_log2));
+            let size = moved64(tr[target::SIZE], glided, off[target::SIZE]);
+            base_log2 = Self::base_target(self.shape.chip, size);
+        }
+        let wobble = moved(tr[target::WOBBLE], c.wobble, off[target::WOBBLE]);
+        let depth = self.wobble.next(wobble.clamp(0.0, 1.0) as f64);
         if depth > 0.0 {
             base_log2 += depth * WOBBLE_MAX_CENTS / 1200.0 * (TAU * self.wobble_phase).sin();
         }
-        self.wobble_phase = (self.wobble_phase
-            + c.wobble_rate_hz.max(0.0) as f64 * CONTROL_EVERY as f64 / sr)
-            .fract();
+        let wobble_rate = moved(tr[target::RATE], c.wobble_rate_hz, off[target::RATE]);
+        self.wobble_phase =
+            (self.wobble_phase + wobble_rate.max(0.0) as f64 * CONTROL_EVERY as f64 / sr).fract();
         let (lo, hi) = base_clock_range(ratio, sr);
         let fa = 2f64.powf(base_log2).clamp(lo, hi);
         let clocks = [fa, fa * ratio];
 
-        let decay_s = self.decay_log.next(c.decay_s.max(0.05).ln()).exp();
-        let m = matrix(self.couple.next(c.couple.clamp(0.0, 1.0)), c.sign);
+        let decay = moved64(tr[target::DECAY], c.decay_s, off[target::DECAY]);
+        let decay_s = self.decay_log.next(decay.max(0.05).ln()).exp();
+        let couple = moved64(tr[target::COUPLE], c.couple, off[target::COUPLE]);
+        let m = matrix(self.couple.next(couple.clamp(0.0, 1.0)), c.sign);
         let tap_stages = self.shape.chip.tap_stages(c.spread.clamp(0.0, 2.0));
         // Jot's gain is divided by the chip's slope at rest (Bias tips it either side of one, which
         // would shorten or lengthen the room) and held under the steepest slope the curve can
         // reach, which would otherwise leave a loud input ringing on at long decays and small sizes
-        // (P1's stability cases, NOTES.md).
-        let (rest, steepest) = chip_slopes(self.shape.chip, c.bias);
+        // (P1's stability cases, NOTES.md). Both at the Bias in force, a route's included.
+        let bias = moved(tr[target::BIAS], c.bias, off[target::BIAS]);
+        let (rest, steepest) = chip_slopes(self.shape.chip, bias);
+        let tone = moved(tr[target::TONE], c.tone, off[target::TONE]);
+        let drive = moved(tr[target::DRIVE], c.drive, off[target::DRIVE]);
 
         let mut k = Ctl {
             clocks,
-            decay_s,
             m: [
                 [m[0][0] as f32, m[0][1] as f32],
                 [m[1][0] as f32, m[1][1] as f32],
             ],
-            tone: self.tone.next(c.tone as f64) as f32,
-            drive: self.drive.next(c.drive.max(1e-3) as f64) as f32,
+            tone: self.tone.next(tone as f64) as f32,
+            drive: self.drive.next(drive.max(1e-3) as f64) as f32,
+            mix: moved(tr[target::MIX], c.mix, off[target::MIX]).clamp(0.0, 1.0) as f64,
+            mix_moved: off[target::MIX] != 0.0,
+            decay_reach_s: self.decay_reach(decay_s),
             ..Ctl::default()
         };
+
+        // The tap motion: how far, held still exactly at zero, and each tap's glide, at least the
+        // ramp against clicks.
+        let to = finite_or(c.motion.depth, 0.0).clamp(0.0, 1.0) as f64;
+        let mut motion = self.motion.next(to);
+        if to == 0.0 && motion < MOTION_FLOOR {
+            self.motion.v = 0.0;
+            motion = 0.0;
+        }
+        let glide = finite_or(c.motion.smooth, 0.0)
+            .clamp(0.0, 1.0)
+            .max((TAP_RAMP_S * finite_or(c.motion.rate_hz, 0.0).max(0.0) as f64) as f32);
+
         // The two lines' state, `Bbd`, clock, faders and readings are indexed together.
         #[allow(clippy::needless_range_loop)]
         for i in 0..2 {
             let s = &mut self.state[i];
-            // The bank, continuous in its faders and never closed.
-            let u: [f32; TAPS] =
+            // The faders as the room smooths them, and the tap motion added to each, held to its
+            // travel: the levels in force. Each tap's LFO moves on whether or not Motion is up.
+            let mut u: [f32; TAPS] =
                 std::array::from_fn(|t| s.taps[t].next(c.taps[i][t].max(0.0) as f64) as f32);
+            for (level, lfo) in u.iter_mut().zip(&mut self.motion_lfos[i]) {
+                let value = lfo.random_glide(glide);
+                lfo.step(c.motion.rate_hz, dt);
+                if motion > 0.0 {
+                    *level = (*level + motion as f32 * value).clamp(0.0, 1.0);
+                }
+            }
+            self.levels[i] = u.map(|level| level.clamp(0.0, 1.0));
+            // The bank, continuous in its faders and never closed. It weighs only what the taps
+            // send to the output: the room is fed the last tap, whatever the bank holds.
             let norm = u.iter().map(|v| v * v).sum::<f32>().sqrt();
             if norm >= BANK_FLOOR {
                 s.held = u.map(|v| v / norm);
@@ -602,7 +903,7 @@ impl Room {
             });
             self.lines[i].set_tap_gains(bank);
             self.lines[i].set_spread(c.spread);
-            self.lines[i].set_bias(c.bias);
+            self.lines[i].set_bias(bias);
             k.out_gain[i] = norm.min(1.0) * s.level.next(c.level[i].max(0.0) as f64) as f32;
             let angle = (s.pan.next(c.pan[i].clamp(-1.0, 1.0) as f64) + 1.0) * FRAC_PI_4;
             k.pan[i] = [angle.cos() as f32, angle.sin() as f32];
@@ -661,7 +962,14 @@ impl Room {
         }
         self.ctl_count = (self.ctl_count + 1) % CONTROL_EVERY;
         let k = self.ctl;
-        let mix = self.mix.next(mix_target) as f32;
+        // Mix's routes move the wet, never Off: with the knob at zero they are not heard, and the
+        // room fades to Off as it does unmodulated (the brief, §12).
+        let heading = if k.mix_moved && mix_target > 0.0 {
+            k.mix
+        } else {
+            mix_target
+        };
+        let mix = self.mix.next(heading) as f32;
 
         let returns = [
             k.g[0] * self.state[0].takeoff,
@@ -690,11 +998,12 @@ impl Room {
         );
 
         // The snap, judged over the quiet, never at the controls now (the delay's rule): the
-        // largest Decay and the longest lap the quiet has seen.
+        // largest Decay and the longest lap the quiet has seen, the Decay the longest the routes
+        // can reach.
         let lap = self.readings[0].loop_s.max(self.readings[1].loop_s);
         if loud {
             self.quiet_s = 0.0;
-            self.t_max = k.decay_s;
+            self.t_max = k.decay_reach_s;
             self.lap_max = lap;
             if self.parking {
                 self.parking = false;
@@ -702,7 +1011,7 @@ impl Room {
             }
         } else {
             self.quiet_s += 1.0 / sr;
-            self.t_max = self.t_max.max(k.decay_s);
+            self.t_max = self.t_max.max(k.decay_reach_s);
             self.lap_max = self.lap_max.max(lap);
             if self.snap && !self.parking && self.quiet_s > self.wait_s() {
                 self.parking = true;

@@ -5,16 +5,22 @@ Parent: [`../../AGENTS.md`](../../AGENTS.md)
 # Purpose
 
 The room, as plain Rust: two of mxm-bucket-delay's lines, their clocks, their taps, the matrix that
-joins them and the gains that decay them. Free of any plugin-framework types, so the whole signal
+joins them and the gains that decay them, and their movement: two LFOs on the collection's shared
+routing and the tap motion (the brief, §12). Free of any plugin-framework types, so the whole signal
 path is testable with `cargo test` and no host involved. The plan is ops'
-`plans/plan-mxm-fx-bucket-verb.md`; P1's measurements and the reasoning behind each contract are in
+`plans/plan-mxm-fx-bucket-verb.md`; the measurements and the reasoning behind each contract are in
 [NOTES.md](NOTES.md).
 
 # Ownership
 
-Owns `src/` (`lib.rs`, `room.rs`, `matrix.rs`, `tilt.rs`), `tests/verification.rs` (the plan's
-Verification), `examples/` (`bucket_verb_spike.rs`, `bucket_verb_stability.rs`,
-`bucket_verb_snap_calibration.rs`, `bucket_verb_cpu_spike.rs`, and `support/`) and `Cargo.toml`.
+Owns `src/` (`lib.rs`, `room.rs`, `matrix.rs`, `tilt.rs`, `routing.rs` the sources, targets and
+graph, `travel.rs` each target's travel, `conformance.rs` the routing as the standard checks it),
+`tests/verification.rs` (the plan's Verification), `tests/movement.rs` (P7's), `examples/`
+(`bucket_verb_spike.rs`, `bucket_verb_stability.rs`, `bucket_verb_snap_calibration.rs`,
+`bucket_verb_cpu_spike.rs`, and `support/`) and `Cargo.toml`.
+
+Does **not** own the LFO: both LFOs and the tap motion's twelve are mxm-kit's `mxm_lfo::Lfo`, the
+collection's standard one, and the routing's frame, compaction and sum are `mxm-modulation`'s.
 
 Does **not** own the device: the lines are `mxm-bucket-delay-dsp`'s `Bbd`, used as it is (the plan's
 R4). A device change belongs there, heard on both products before it lands; if this room ever needs
@@ -92,15 +98,47 @@ one the delay does not, it takes a copy, each copied file naming its source comm
   lines on the new chip and fades back in; while Idle or Off it applies at once.
 - `Room::set_snap(false)` is for measuring harnesses only (P1 measured with the snap disabled).
 
+## Movement (the brief, §12)
+
+- **Two LFOs, the kit's** (`mxm_lfo::Lfo`, each its own seed), free-running at the control rate and
+  never restarted by the input: a park, a wake and a structural change leave them where they are;
+  while the room is Idle or Off they hold still; only `Room::reset` returns them to their seeds.
+- **The routes are the shared routing's**, mxm-mono-01's shape (`routing`): two sources, the ten
+  targets off the Lines card in the cards' order, a presence and an amount a pair (`Routing`), summed
+  through `mxm_modulation`'s frame and compacted lists (`Graph`). An absent pair contributes nothing
+  whatever its amount; a route that becomes present arrives at its depth (`set_controls` arms it).
+- **A target's travel is declared once, in `travel`**, its arithmetic nice-plug's `FloatRange`, and
+  the plugin builds each target's range from it; an amount is a fraction of the whole travel
+  (`FULL_SCALE` one), held to the travel (`Travel::moved`).
+- **A route moves its target where the knob moves it**: its offset joins the knob's value before
+  the room's smoother where the room smooths that control (Couple, Decay, Tone, Drive, Wobble, Mix)
+  and unsmoothed where it does not (Bias, Rate). **Size and Ratio are moved after their glides**, so
+  an LFO bends the clock and is not smoothed away. Each live amount is smoothed as a control is
+  ([NOTES.md](NOTES.md#where-a-route-enters-the-room)).
+- **Exactly the knob's value where the offset is zero** (`room::moved`): with no route present, or a
+  route at amount zero, the room runs P6's arithmetic to the bit
+  (`a_route_at_amount_zero_is_no_route_to_the_bit`; the plugin's bank renders compared bit for bit).
+- **Off is the Mix knob at zero, unmodulated**; a Mix route moves the wet and never turns the room
+  Off (`off_is_the_mix_knob_at_zero_whatever_its_routes`).
+- **The tail and the snap wait for the longest Decay the routes can reach** (`Room::decay_reach`,
+  `Routing::swing`), never less than the Decay in force.
+- **The tap motion**: twelve more LFOs, one a tap, each its own seed, sharing a rate, set off at
+  phases k/12, read through `random_glide` with the glide `max(Smooth, TAP_RAMP_S × rate)`; added to
+  each tap's smoothed fader and held to nought to one, so it moves only what the taps send to the
+  output, never the room's feed or the loop's gain (`the_motion_never_touches_the_loop`). Motion's
+  smoother lands on zero exactly, so Motion back at zero is the still room again.
+- **`Room::tap_levels` is each tap's level in force** while the room runs, and `None` while it is
+  Idle or Off, when each tap will start from its fader.
+
 ## Realtime and numbers
 
-- No allocation in `process`, through every activity and a structural change
+- No allocation in `process`, through every activity, a structural change and every route moving
   (`process_allocates_nothing`, a counting allocator); `Room::new` allocates (each `Bbd` its longest
   line).
 - **The controls' values are set every `CONTROL_EVERY` samples** (`Room::control`): clocks, gains,
-  matrix, banks, pans, their smoothers stepping at that rate. Mix, the fades and the snap stay per
-  sample. The cost is held by `bucket_verb_cpu_spike` against its stated budget
-  ([NOTES.md](NOTES.md#what-a-block-costs)).
+  matrix, banks, pans, the LFOs and the routes, their smoothers stepping at that rate. Mix, the fades
+  and the snap stay per sample. The cost is held by `bucket_verb_cpu_spike` against its stated
+  budget, still and moving ([NOTES.md](NOTES.md#what-a-block-costs)).
 - A non-finite input is a zero where it enters (`mxm_dsp::guard::finite_or`); denormals flushed in
   the DSP; `f64` for the clocks and smoothers.
 - `Room::lines_mut` is for tests and examples only (the noiseless twin through the delay's
@@ -118,6 +156,7 @@ one the delay does not, it takes a copy, each copied file naming its source comm
 ```bash
 cargo test -p mxm-fx-bucket-verb-dsp
 cargo clippy -p mxm-fx-bucket-verb-dsp --all-targets -- -D warnings
+cargo +1.87.0 check -p mxm-fx-bucket-verb-dsp --lib   # the MSRV, in a build folder of its own
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_spike -- tools/data/spike
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_stability -- tools/data/stability.tsv
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_snap_calibration -- tools/data/snap-calibration.tsv
