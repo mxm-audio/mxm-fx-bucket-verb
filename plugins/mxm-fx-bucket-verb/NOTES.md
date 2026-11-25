@@ -24,10 +24,10 @@ reachable window like the delay's `time_bounds` needs the DSP to expose its clam
 
 The ring is `out − (1 − Mix)·dry` with Mix the **target**: the room smooths Mix itself and does not
 publish its smoothed value, so while Mix moves (about 20 ms) the ring is off by the difference. It
-is a display's brightness; at Off and Idle it is exactly zero. The display's geometry is not telemetry:
-it is the delays in force after the clamps, from the DSP's pure `delays_in_force` at the rate
-activation published (`Telemetry::sample_rate`), because `Room::readings` holds the clocks of the
-last sample the room ran and so holds still while it is Idle or Off, which is when somebody is
+is a display's brightness; at Off and Idle it is exactly zero. The display's geometry is not
+telemetry: it is the delays in force after the clamps, from the DSP's pure `delays_in_force` at the
+rate activation published (`Telemetry::sample_rate`), because `Room::readings` holds the clocks of
+the last sample the room ran and so holds still while it is Idle or Off, which is when somebody is
 looking at the panel rather than playing.
 
 ## The empty factory bank

@@ -5,7 +5,8 @@ Parent: [`../AGENTS.md`](../AGENTS.md)
 # Purpose
 
 This repository's plugin, a CLAP and a VST3: a thin nice-plug shell over the framework-free DSP crate —
-parameters, host contract, event handling and an editor. It keeps the conventions every MXM plugin keeps. The full text, with the reasons, measurements and history, is mxm-kit's
+parameters, host contract, event handling and an editor. It keeps the conventions every MXM plugin
+keeps. The full text, with the reasons, measurements and history, is mxm-kit's
 [`docs/plugin-conventions.md`](https://github.com/mxm-audio/mxm-kit/blob/main/docs/plugin-conventions.md);
 this file is their contract, one line per rule, each linking to its section. What is true of this
 machine only lives in its own `AGENTS.md` below.

@@ -14,10 +14,10 @@ are P6. The reasoning behind each contract is in [NOTES.md](NOTES.md).
 
 # Ownership
 
-Owns `src/` (`lib.rs`, `params.rs`, `preset.rs`, `telemetry.rs`, `editor.rs` and `editor/`: `sections.rs`
-the cards, `display.rs` the room, `binding.rs`), `tests/` (`dragging_every_control.rs`,
-`keyboard_stress.rs`), `host-tests/`, `control-map.json`, `Cargo.toml` and `README.md`. `presets/`
-arrives at P6.
+Owns `src/` (`lib.rs`, `params.rs`, `preset.rs`, `telemetry.rs`, `editor.rs` and `editor/`:
+`sections.rs` the cards, `display.rs` the room, `binding.rs`), `tests/`
+(`dragging_every_control.rs`, `keyboard_stress.rs`), `host-tests/`, `control-map.json`, `Cargo.toml`
+and `README.md`. `presets/` arrives at P6.
 
 # Local Contracts
 
@@ -72,9 +72,8 @@ One in → two out and two in → two out; one input feeds both lines, two feed 
 ## Telemetry
 
 The meter (`mxm_telemetry::PeakMeter`), the ring (the wet the block added, `out − (1 − Mix)·dry`,
-max-combined, reset on read) the host's tempo, written once a block, and the host's rate, written at activation
-(`Telemetry::sample_rate`), for the room display
-([NOTES.md](NOTES.md#telemetry)).
+max-combined, reset on read), the host's tempo, written once a block, and the host's rate, written at
+activation (`Telemetry::sample_rate`), for the room display ([NOTES.md](NOTES.md#telemetry)).
 
 ## Presets
 
