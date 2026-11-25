@@ -29,4 +29,4 @@ pub mod tilt;
 pub use matrix::{Sign, matrix};
 pub use mxm_bucket_delay_dsp::Line;
 pub use mxm_bucket_delay_dsp::bbd::{FilterMode, TAPS};
-pub use room::{Controls, LineReading, PHI, Room, Shape};
+pub use room::{Activity, Controls, LineReading, PHI, Room, SNAP_K, Shape};

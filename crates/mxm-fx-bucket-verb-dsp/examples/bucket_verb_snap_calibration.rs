@@ -262,6 +262,7 @@ fn run(case: &Case, excitation: &str) -> (String, Option<f64>) {
     let mut t_max: f64 = 0.0;
     let mut lap_max: f64 = 0.0;
     let mut twin = room(case.shape, &case.c, true);
+    twin.set_snap(false);
     let (l, r) = render(&mut twin, &input, tail, |i, room| {
         let c = apply(case.auto, &case.c, i, n_ex);
         room.set_controls(&c);
@@ -272,6 +273,7 @@ fn run(case: &Case, excitation: &str) -> (String, Option<f64>) {
         }
     });
     let mut idle = room(case.shape, &case.c, false);
+    idle.set_snap(false);
     let silence = vec![0f32; input.len()];
     let (fl, fr) = render(&mut idle, &silence, tail, |i, room| {
         room.set_controls(&apply(case.auto, &case.c, i, n_ex))

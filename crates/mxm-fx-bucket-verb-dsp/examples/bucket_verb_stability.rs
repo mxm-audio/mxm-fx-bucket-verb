@@ -226,6 +226,7 @@ fn run(case: &Case, excitation: &str) -> Outcome {
     };
     let tail = samples((1.0 + TOL) * DECAY_MAX_S * 1.25 + 2.0);
     let mut room: Room = room(case.shape, &case.c, true);
+    room.set_snap(false);
     let mut t_max: f64 = 0.0;
     let mut lap_max: f64 = 0.0;
     let (l, r) = render(&mut room, &input, tail, |i, room| {

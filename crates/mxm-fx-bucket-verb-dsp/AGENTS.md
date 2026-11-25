@@ -12,8 +12,9 @@ path is testable with `cargo test` and no host involved. The plan is ops'
 
 # Ownership
 
-Owns `src/` (`lib.rs`, `room.rs`, `matrix.rs`, `tilt.rs`), `examples/` (`bucket_verb_spike.rs`,
-`bucket_verb_stability.rs`, `bucket_verb_snap_calibration.rs`, and `support/`) and `Cargo.toml`.
+Owns `src/` (`lib.rs`, `room.rs`, `matrix.rs`, `tilt.rs`), `tests/verification.rs` (the plan's
+Verification), `examples/` (`bucket_verb_spike.rs`, `bucket_verb_stability.rs`,
+`bucket_verb_snap_calibration.rs`, `bucket_verb_cpu_spike.rs`, and `support/`) and `Cargo.toml`.
 
 Does **not** own the device: the lines are `mxm-bucket-delay-dsp`'s `Bbd`, used as it is (the plan's
 R4). A device change belongs there, heard on both products before it lands; if this room ever needs
@@ -74,12 +75,29 @@ one the delay does not, it takes a copy, each copied file naming its source comm
 - **No compander** (the owner, 2026-11-25): the chips' hiss stays put, and P3's snap parks the room
   on a calibrated wait, `K · T_max + lap_max + SNAP_HOLD_S`, K measured by
   `bucket_verb_snap_calibration` ([NOTES.md](NOTES.md#no-compander)).
-- **Not yet here (P3):** the activity contract (Mix at zero is Off), the snap itself, `Tail`, the
-  structural fades. Until then a structural change clears the lines at once.
+- **Three activities** (`Activity`): **Running**; **Idle**, nothing in the lines and nothing coming
+  in, the core not run and the dry at its share of Mix, woken by any input over `SNAP_LEVEL`;
+  **Off**, Mix at zero, the dry to the bit, the lines emptied (`mix_at_zero_is_the_dry_to_the_bit`).
+  A room starts Idle, so silence in is exact silence out.
+- **The snap**: once the input has stayed under `SNAP_LEVEL` for `SNAP_K · T_max + lap_max +
+  SNAP_HOLD_S` (the delay's constants beside `SNAP_K`), the wet fades over `FADE_S`, the lines empty
+  and the room is Idle. `T_max` and `lap_max` are judged over the quiet, never at the controls now
+  (`a_tail_parks_at_the_wait`, `the_residual_is_under_the_floor_at_the_park`).
+- **`Room::tail_samples` is the remaining wait plus `FADE_S`**, counted from now, zero while Idle or
+  Off: the plugin's `ProcessStatus::Tail` is this, recomputed every block.
+- **A structural change fades**: Chip or Filter set while running fades the wet out, empties the
+  lines on the new chip and fades back in; while Idle or Off it applies at once.
+- `Room::set_snap(false)` is for measuring harnesses only (P1 measured with the snap disabled).
 
 ## Realtime and numbers
 
-- No allocation in `process`; `Room::new` allocates (each `Bbd` its longest line).
+- No allocation in `process`, through every activity and a structural change
+  (`process_allocates_nothing`, a counting allocator); `Room::new` allocates (each `Bbd` its longest
+  line).
+- **The controls' values are set every `CONTROL_EVERY` samples** (`Room::control`): clocks, gains,
+  matrix, banks, pans, their smoothers stepping at that rate. Mix, the fades and the snap stay per
+  sample. The cost is held by `bucket_verb_cpu_spike` against its stated budget
+  ([NOTES.md](NOTES.md#what-a-block-costs)).
 - A non-finite input is a zero where it enters (`mxm_dsp::guard::finite_or`); denormals flushed in
   the DSP; `f64` for the clocks and smoothers.
 - `Room::lines_mut` is for tests and examples only (the noiseless twin through the delay's
@@ -100,6 +118,7 @@ cargo clippy -p mxm-fx-bucket-verb-dsp --all-targets -- -D warnings
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_spike -- tools/data/spike
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_stability -- tools/data/stability.tsv
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_snap_calibration -- tools/data/snap-calibration.tsv
+cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_cpu_spike   # a block's cost against its budget
 python3 tools/make_page.py                   # the listening page and the sheets of the spike's renders
 ```
 

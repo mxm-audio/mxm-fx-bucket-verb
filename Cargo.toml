@@ -28,3 +28,7 @@ lto = "thin"
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# The verification tests render tens of seconds of audio through two clocked lines.
+[profile.test]
+opt-level = 2

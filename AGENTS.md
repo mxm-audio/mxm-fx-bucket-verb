@@ -123,9 +123,10 @@ the index is below.
 
 - **`docs/briefs/mxm-fx-bucket-verb.md` is the gating document** for the plugin and its editor
   (design system §14): its parameters, ids, ranges, Init, presets and control map. Implement it, do not
-  re-decide it; it awaits the owner's approval (P2).
+  re-decide it; approved by the owner (2026-11-25).
 
-- **Where it stands** (2026-11-25): P1 passed, P2's brief written; the DSP crate alone. The plugin, its host tests,
+- **Where it stands** (2026-11-25): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
+  its verification in `tests/verification.rs`); the plugin is P4's. The plugin, its host tests,
   `xtask`, `bundler.toml`, `test-bundles.txt` and `plugins/AGENTS.md` join at P4.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The two
   lines are **mxm-bucket-delay's device, as it is** (`mxm-bucket-delay-dsp`), so a change there

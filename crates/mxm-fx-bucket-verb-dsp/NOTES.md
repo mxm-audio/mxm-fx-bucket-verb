@@ -68,3 +68,14 @@ and the compander left. P3 pins it.
   dry, the early reflections' own colour.
 - **Spectral peakiness** (the analyser's tail texture) reads the ring: Init 6.7, Sign Plus 36.5,
   Size 15 ms 19.1, Wobble 2.9.
+
+## What a block costs
+
+`bucket_verb_cpu_spike`, 96 kHz, both lines at the clock cap (Ratio 1, the smallest Size), every tap
+open, Wobble moving the clocks, on the work machine (2026-11-25): with every value computed each
+sample, the mean was 9.1 % of a block's time for the 1024 chip and 8.5 % for the 3328 and 4096; with
+the clocks held still (`STILL=1`) the 1024 fell to 5.8 %, so the tracking filters' redesign as the
+clock moves was about 3 % and the rest the exponentials, powers and sines of the controls. Computing
+the controls' values every `CONTROL_EVERY` samples brought the 1024 to 5.4 % and the others to 8.0 %:
+at the cap what remains is the bucket brigade itself, three and a half ticks a host sample through
+three filters a line. The budget is 15 %, about twice that.

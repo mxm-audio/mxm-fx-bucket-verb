@@ -1,8 +1,8 @@
 # mxm-fx-bucket-verb — UI design brief
 
 Required by mxm-kit's [`MXM_DESIGN_SYSTEM.md`](https://github.com/mxm-audio/mxm-kit/blob/main/docs/MXM_DESIGN_SYSTEM.md) §14. Answers the ten questions in order, then the parameters, Init, the
-presets and the control map, then the deliberate deviations. **P2 of ops' `plans/plan-mxm-fx-bucket-verb.md`;
-the owner approves it before any permanent `#[id]` is written.**
+presets and the control map, then the deliberate deviations. **P2 of ops' `plans/plan-mxm-fx-bucket-verb.md`,
+approved by the owner on 2026-11-25; its ids are permanent from the plugin's first commit.**
 
 **Plugin:** an experimental stereo reverb made of two bucket brigades. Audio in, audio out; no notes.
 Product id `dk.mxm.mxm-fx-bucket-verb` (the owner's R1, 2026-11-25).
@@ -209,6 +209,6 @@ you set and store, not what you reach for while it plays. Roles enter the standa
 - [x] Each departure from the module is declared and argued (§9).
 - [x] The visualization is fed by the audio thread's own value, its geometry by the DSP's.
 - [x] The Off state is carried by two channels, not hue.
-- [ ] The owner approves this brief (P2's gate), and with it the ids, Mix's default and the control map.
+- [x] The owner approves this brief (P2's gate), and with it the ids, Mix's default and the control map (2026-11-25: "approved").
 - [ ] The tilt's pivot settled by ear before P4.
 - [ ] The size floor pinned by a test, at P5.
