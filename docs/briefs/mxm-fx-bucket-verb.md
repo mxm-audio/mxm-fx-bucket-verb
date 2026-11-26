@@ -216,6 +216,40 @@ values. A closed tap opens and an open one dips, so Motion alone turns a single 
 cluster of reflections. **It moves only what the taps send to the output**: the room is fed each line's
 last tap at its own level, so the motion never touches the loop and cannot change its stability.
 
+## 13. Diffusion: chip allpasses at the input and in the loop (P9)
+
+The owner's trial of the fifty in newDAWn (2026-11-26): "The are all suffering from the short delauy
+slap sound". The two lines make their first echoes as twelve discrete copies, one per tap, inside one
+Size, and repeat the cluster every lap: measured, the first 50 ms of the 44 reverb presets has an echo
+density of 0.13–0.42, separate echoes. Allpass diffusion is the classic cure (Schroeder, *Natural sounding
+artificial reverberation*, JAES 1962; Dattorro, *Effect Design, Part 1: Reverberator and Other
+Filters*, JAES 1997): an ideal allpass smears each echo into a burst without changing the level or the
+decay, and a chip one nearly does (below). Estimated on the presets' own impulse responses (`tools/diffusion_estimate.py`), Dattorro's four input
+allpasses take the first 50 ms to 0.54–0.93 and everything after 50 ms to about 1.0. **The owner chose both kinds, and both made of
+bucket-brigade lines** (2026-11-26: "Input and loop diffusion", "Bucket-brigade lines"), so the
+diffusion has the chips' grain and noise too. The two lines, Ratio, the matrix and the taps do not
+change.
+
+| Parameter (id) | Range, curve, default | What it does that nothing else does |
+|---|---|---|
+| **Diffusion** (`diffusion`) | 0–100 %, linear; 0 | The share of each line's input that first passes four chip allpasses in series (a cascade per line's input, never a summed one), the rest going in directly: each echo arrives as a burst rather than a click. Their delays Dattorro's input diffusers' (4.8, 3.6, 12.7 and 9.3 ms), each a 1024-stage chip clocked to its delay; their gains his 0.75, 0.75, 0.625 and 0.625 |
+| **Density** (`density`) | 0–100 %, linear; 0 | The share of each line's feedback that passes one chip allpass inside the loop, the rest directly: the echoes multiply every lap instead of adding up, so the tail blooms sooner. Its delay a fixed fraction of its own line's loop, clocked from that line's clock, so Size and Wobble move it with the line; its gain Dattorro's decay diffusion, 0.7 |
+
+**Why a share and not the allpass's gain**: an allpass at zero gain is not a bypass but a plain delay
+(the four in series would add about 30 ms before the room, and one in the loop would lengthen the lap).
+So each control blends the direct path with the allpass path. **At 0 the chips are bypassed and not run**:
+today's room to the bit, and doing nothing costs nothing. Raised from 0, a path's chips start from
+silence, so it fades in with the knob. **Stability and the decay law are measured, not assumed**: a chip
+is not an ideal delay, so the allpasses' gains are those the plan's feasibility gate finds stable, and
+the loop's decay law is fitted until Decay still means the T60 at every Density.
+
+**Where they sit**: the input allpasses after Tone and Drive, since they are chips and take the driven
+level as the lines do; the loop allpass after the matrix, before the line it feeds. **On the Room card**,
+beside Decay. **LFO targets** like every control off the Lines card (the owner's rule for §12):
+`mod_diffusion_lfo1`, `mod_density_lfo1` and their LFO 2 twins, each with its presence, eight more route
+parameters. **Not on the controller** (no role, as the brief's *Control map* keeps it). Init is 0 and 0:
+the room P1 heard.
+
 ## Init
 
 The room P1 heard: Chip 3328, Size 50 ms, Ratio φ, Couple 100 %, Sign Minus, Decay 2 s, Tracking, Bias 0,
@@ -273,3 +307,4 @@ page of its own is a decision of its own if the reverb goes to the beta testers.
   `the_pages_hold_at_one_and_two_times`).
 - [x] §12's two LFOs, routes and tap motion approved by the owner (2026-11-25: "I approve 1"), and
   with them their ids; built at P7 (P7b and P7c).
+- [ ] §13's Diffusion and Density approved by the owner (P9's gate), and with them their ids.
