@@ -126,7 +126,7 @@ is the Decay in force, P3's.
 
 ## P7's measurements (2026-11-25)
 
-- **An unrouted room is P6's to the bit**: the twenty-four factory presets rendered through the
+- **An unrouted room is P6's to the bit**: P6's twenty-four draft presets rendered through the
   plugin (`bucket_verb_preset_renders`) at `ebc98bc` and after P7, 96 renders and the four dry
   sounds, compared byte for byte: none differs.
 - **Stability** (`bucket_verb_stability`, `lfo-*`): both LFOs at ±100 % on Decay, Size and Couple,

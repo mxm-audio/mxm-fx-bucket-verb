@@ -94,10 +94,10 @@ fn held_note(seconds: f32) -> Vec<f32> {
     out
 }
 
-/// **The brief's twenty-four**, in four groups of six.
+/// **The brief's fifty**, diffuse first.
 #[test]
-fn the_bank_is_the_briefs_twenty_four() {
-    assert_eq!(preset::FACTORY_FILES.len(), 24);
+fn the_bank_is_the_briefs_fifty() {
+    assert_eq!(preset::FACTORY_FILES.len(), 50);
 }
 
 /// **No factory preset clips on program material at −2 dBFS**, and none is ever non-finite.

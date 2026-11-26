@@ -126,12 +126,12 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
   (design system §14): its parameters, ids, ranges, Init, presets and control map. Implement it, do not
   re-decide it; approved by the owner (2026-11-25).
 
-- **Where it stands** (2026-11-25): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
+- **Where it stands** (2026-11-26): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
   its verification in `tests/verification.rs`), P4 built (the CLAP and VST3 shell, its host tests
-  through MXM Player), P5 built (the editor: four cards and the room display), P6's twenty-four
-  factory presets drafted for the owner's ear, P7 built (the brief's §12, approved: two LFOs on
-  mxm-kit's standard LFO and the shared routing, the tap motion). P7's gate, the owner playing it in
-  newDAWn, and P8's fifty presets next.
+  through MXM Player), P5 built (the editor: four cards and the room display), P6 the bank's tests
+  and renders, P7 built (the brief's §12, approved: two LFOs on
+  mxm-kit's standard LFO and the shared routing, the tap motion; the owner played it in newDAWn), P8's fifty presets,
+  diffuse first, for the owner's ear.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The kit
   and MXM Player from their `main`, nice-plug, egui-baseview and nice-plug-egui from their MXM
   forks (`[patch.crates-io]`). The movement is the kit's: `mxm-lfo` the LFOs, `mxm-modulation` and

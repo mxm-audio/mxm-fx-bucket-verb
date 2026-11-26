@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "plugin": "dk.mxm.mxm-fx-bucket-verb",
-  "name": "Warble room",
+  "name": "Fifth ring",
   "category": "fx",
   "_comment": "`v` is the value and is authoritative. `text` is this plugin's own formatting of it, kept so the file can be read, and is never loaded.",
   "params": {
@@ -82,8 +82,8 @@
       "text": "100 %"
     },
     "decay": {
-      "v": 0.5,
-      "text": "2.00 s"
+      "v": 0.5681165,
+      "text": "3.00 s"
     },
     "drive": {
       "v": 0.4256912,
@@ -98,24 +98,24 @@
       "text": "30 %"
     },
     "rate": {
-      "v": 0.7688105,
-      "text": "3.00 Hz"
+      "v": 0.46693265,
+      "text": "0.500 Hz"
     },
     "rate_sync": {
       "v": 0.0,
       "text": "Off"
     },
     "ratio": {
-      "v": 0.6477269,
-      "text": "φ"
+      "v": 0.62303877,
+      "text": "1.500"
     },
     "sign": {
-      "v": 0.0,
-      "text": "Minus"
+      "v": 1.0,
+      "text": "Plus"
     },
     "size": {
-      "v": 0.524196,
-      "text": "40 ms"
+      "v": 0.307249,
+      "text": "12 ms"
     },
     "size_sync": {
       "v": 0.0,
@@ -130,8 +130,8 @@
       "text": "0 %"
     },
     "wobble": {
-      "v": 0.5,
-      "text": "50 %"
+      "v": 0.0,
+      "text": "0 %"
     }
   },
   "state": null

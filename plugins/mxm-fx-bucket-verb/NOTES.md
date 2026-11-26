@@ -75,6 +75,27 @@ reaches the delay's noiseless twin, so the plugin takes the delay's `test-hooks`
 snare's 175 Hz) is what the Fixed filter's 2 kHz walls leave at so slow a clock. It decays with the
 tail, about 40 dB under it, and is the chip's own sound at that setting, not a fault of the room.
 
+## Diffuse is a number before it is an ear
+
+The owner heard the first draft of the bank as "too delay like" (2026-11-25) and ruled the structure
+stays ("Just make the sounds more diffuse"). `tools/echo_density.py` measures each preset's wet
+impulse response by Abel & Huang's normalized echo density (AES 2006): near 1 the tail is a diffuse
+noise, well under it separate echoes. A two-line room's echoes multiply only as its laps combine, so
+its density is set by how many laps fit in the time the ear judges it over. The DSP crate's
+`bucket_verb_density_sweep` mapped it (Couple 100 %, Decay 4 s, 2026-11-26), the tail's density at
+0.3–1 s with every tap open, Ratio φ and Spread 100 %:
+
+- Size 10–15 ms 0.98, 20 ms 0.84, 25 ms 0.83, 30 ms 0.74, 40 ms 0.66, 50 ms 0.60, 70 ms 0.52,
+  100 ms 0.44;
+- the last taps alone at 20 ms 0.52, so opening the taps nearly doubles it;
+- Spread 200 % and Ratio 0.78 lower it; φ and 1.27 are the best ratios.
+
+So the fifty's rooms, halls, chambers, plates and washes stay at Sizes of 10–35 ms with every tap open,
+and take their size from Decay, Tone and the movement; the 1024 chip's spaces go to 50–70 ms, its slow
+clock's grain filling their tails. Every reverb preset reaches 0.72 or more in its tail; the six echoes
+and rings stay sparse on purpose. Nineteen of the long decays built over the dry on a held note, and
+take their lines' Level down 1–4.5 dB so none clips at −2 dBFS (`tests/the_factory_bank.rs`).
+
 ## The host tests set Mix through a state
 
 MXM Player sends an effect no parameter events of its own (its sequencer's locks reach one only as

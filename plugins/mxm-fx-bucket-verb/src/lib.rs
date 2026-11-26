@@ -329,7 +329,7 @@ impl ClapPlugin for MxmFxBucketVerb {
         ClapFeature::Stereo,
     ];
 
-    // Its factory presets, for a host to list and load (`mxm_preset::clap`); none until P6.
+    // Its fifty factory presets, for a host to list and load (`mxm_preset::clap`).
     const CLAP_PRESETS: Option<ClapPresets> = Some(mxm_preset::clap::PRESETS);
 
     fn preset_loader(&self) -> Option<Arc<dyn ClapPresetLoader>> {

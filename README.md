@@ -11,7 +11,7 @@ Part of the MXM collection: every instrument, effect and tool lives in its own r
 [mxm-kit](https://github.com/mxm-audio/mxm-kit). **In development:** the room's DSP crate and the
 CLAP and VST3 plugin around it, [`plugins/mxm-fx-bucket-verb`](plugins/mxm-fx-bucket-verb/README.md),
 with its panel, two LFOs that reach the room's controls, a motion that moves each tap on its own, and
-twenty-four factory presets.
+fifty factory presets, diffuse first.
 
 ## Credit
 

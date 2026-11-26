@@ -17,7 +17,7 @@ Owns `src/` (`lib.rs`, `room.rs`, `matrix.rs`, `tilt.rs`, `routing.rs` the sourc
 graph, `travel.rs` each target's travel, `conformance.rs` the routing as the standard checks it),
 `tests/verification.rs` (the plan's Verification), `tests/movement.rs` (P7's), `examples/`
 (`bucket_verb_spike.rs`, `bucket_verb_stability.rs`, `bucket_verb_snap_calibration.rs`,
-`bucket_verb_cpu_spike.rs`, `bucket_verb_motion_probe.rs`, and `support/`) and `Cargo.toml`.
+`bucket_verb_cpu_spike.rs`, `bucket_verb_motion_probe.rs`, `bucket_verb_density_sweep.rs`, and `support/`) and `Cargo.toml`.
 
 Does **not** own the LFO: both LFOs and the tap motion's twelve are mxm-kit's `mxm_lfo::Lfo`, the
 collection's standard one, and the routing's frame, compaction and sum are `mxm-modulation`'s.

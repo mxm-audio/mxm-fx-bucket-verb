@@ -113,6 +113,21 @@ fn main() {
     );
     for (name, json) in preset::FACTORY_FILES.iter() {
         let id = slug(name);
+        // **The wet's impulse response**, Mix at 100 %, for `tools/echo_density.py`: how soon a
+        // preset's reflections fuse into a diffuse tail (the owner: "Just make the sounds more
+        // diffuse").
+        {
+            let mut plugin = load(json);
+            unsafe {
+                use nice_plug::params::InternalParamMut;
+                let v = plugin.params.mix.preview_normalized(1.0);
+                let _ = plugin.params.mix._internal_set_normalized_value(v);
+            }
+            plugin.prepare_for_test(FS as f32, 1);
+            // A unit impulse, then `render`'s five seconds of silence.
+            let (l, r) = render(&mut plugin, &[1.0]);
+            write_wav(&root.join(&id).join("ir.wav"), &[&l, &r]);
+        }
         let mut peaks = String::new();
         for (sid, _, dry) in &sounds {
             let mut plugin = load(json);
@@ -145,7 +160,7 @@ fn main() {
     std::fs::write(root.join("settings.tsv"), table).unwrap();
     std::fs::write(
         root.join("header.json"),
-        r#"{"title": "Bucket verb: the factory bank", "eyebrow": "mxm-fx-bucket-verb · P6 · twenty-four presets by ear", "lede": "Each factory preset loaded as a host loads it, through the plugin, on P1's four sounds at 120 BPM: Echoes, Corridors, Rooms, then Rings and warble, six of each. Mono here (the page sums the two outputs); the stereo files are in each preset's renders folder."}"#,
+        r#"{"title": "Bucket verb: the factory bank", "eyebrow": "mxm-fx-bucket-verb · P8 · fifty presets, diffuse first", "lede": "Each factory preset loaded as a host loads it, through the plugin, on P1's four sounds at 120 BPM: rooms, halls, chambers and plates, ambiences and washes, the chips' own spaces, then a few echoes and rings. Mono here (the page sums the two outputs); the stereo files are in each preset's renders folder."}"#,
     )
     .unwrap();
 }

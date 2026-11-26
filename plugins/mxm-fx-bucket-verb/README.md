@@ -18,8 +18,9 @@ noisier and grainier. There is no room size apart from a clock.
 
 **Today it is the plugin and its panel**: four cards, Room, Lines, Chip and Movement, and the room
 drawn above them, both lines' echoes on one time scale at the delays in force, each as bright as it
-is loud. Two LFOs reach the room's controls, and a motion moves each echo on its own. Twenty-four
-factory presets in four groups of six: Echoes, Corridors, Rooms, and Rings and warble.
+is loud. Two LFOs reach the room's controls, and a motion moves each echo on its own. Fifty
+factory presets, diffuse first: rooms, halls, chambers and plates, ambiences and washes, the chips' own
+lo-fi spaces, and a few echoes and rings.
 
 ## The controls
 

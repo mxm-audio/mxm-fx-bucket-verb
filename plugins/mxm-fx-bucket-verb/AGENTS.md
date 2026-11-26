@@ -17,7 +17,8 @@ presets and P7 the movement. The reasoning behind each contract is in [NOTES.md]
 
 Owns `src/` (`lib.rs`, `params.rs`, `routes.rs`, `preset.rs`, `telemetry.rs`, `editor.rs` and `editor/`:
 `sections.rs` the cards, `display.rs` the room, `binding.rs`), `tests/`
-(`dragging_every_control.rs`, `keyboard_stress.rs`, `the_factory_bank.rs`), `host-tests/`, `control-map.json`, `Cargo.toml`
+(`dragging_every_control.rs`, `keyboard_stress.rs`, `the_factory_bank.rs`, and `p6-presets/`: four of
+P6's presets as they shipped, for the compatibility test), `host-tests/`, `control-map.json`, `Cargo.toml`
 `README.md`, `presets/` (generated) and `examples/` (`build_presets.rs`, the bank's source;
 `bucket_verb_preset_renders.rs`).
 
@@ -106,8 +107,12 @@ written at activation (`Telemetry::sample_rate`), for the room display ([NOTES.m
 ## Presets
 
 - Through `mxm-preset` (`impl mxm_preset::Instrument`), with `CLAP_PRESETS` and `preset_loader`.
-- **The brief's twenty-four, Echoes, Corridors, Rooms, Rings and warble, six each**, after Init
-  (`the_factory_bank_is_init_and_the_briefs_twenty_four`).
+- **The brief's fifty, diffuse first**, after Init (`the_factory_bank_is_init_and_the_briefs_fifty`):
+  rooms, halls, chambers, plates, washes and the chips' own spaces, then six echoes and rings.
+- **Diffuse is measured**: every reverb preset's wet impulse response reaches an echo density of at
+  least 0.7 in its tail (`tools/echo_density.py` on `bucket_verb_preset_renders`' `ir.wav`), which in
+  this two-line room means Size under about 35 ms with every tap open, the 1024 chip excepted
+  ([NOTES.md](NOTES.md#diffuse-is-a-number-before-it-is-an-ear)).
 - **`examples/build_presets.rs` is the bank**: a table in the panel's words, each value through its
   parameter's own parser; `presets/*.json` and `order.txt` are its output, and a hand edit there is
   lost on the next run ([NOTES.md](NOTES.md#the-factory-bank)).

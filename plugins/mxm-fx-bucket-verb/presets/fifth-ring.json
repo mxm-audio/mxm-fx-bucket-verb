@@ -93,9 +93,113 @@
       "v": 0.0,
       "text": "Tracking"
     },
+    "lfo1_rate": {
+      "v": 0.3919204,
+      "text": "0.200 Hz"
+    },
+    "lfo1_shape": {
+      "v": 0.0,
+      "text": "Sine"
+    },
+    "lfo1_sync": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "lfo2_rate": {
+      "v": 0.35535175,
+      "text": "0.130 Hz"
+    },
+    "lfo2_shape": {
+      "v": 0.0,
+      "text": "Sine"
+    },
+    "lfo2_sync": {
+      "v": 0.0,
+      "text": "Off"
+    },
     "mix": {
-      "v": 0.3,
-      "text": "30 %"
+      "v": 0.28,
+      "text": "28 %"
+    },
+    "mod_bias_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_bias_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_couple_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_couple_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_decay_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_decay_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_drive_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_drive_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_mix_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_mix_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_rate_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_rate_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_ratio_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_ratio_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_size_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_size_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_tone_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_tone_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_wobble_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_wobble_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
     },
     "rate": {
       "v": 0.46693265,
@@ -124,6 +228,22 @@
     "spread": {
       "v": 0.5,
       "text": "100 %"
+    },
+    "tap_motion": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "tap_rate": {
+      "v": 0.5,
+      "text": "1.00 Hz"
+    },
+    "tap_smooth": {
+      "v": 0.0,
+      "text": "0 %"
+    },
+    "tap_sync": {
+      "v": 0.0,
+      "text": "Off"
     },
     "tone": {
       "v": 0.5,
