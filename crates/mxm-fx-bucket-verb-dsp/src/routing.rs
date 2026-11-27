@@ -13,7 +13,8 @@
 //! (the two LFOs copy no machine and are no performance source), so the standard offers each both
 //! halves and its reach is the target's whole range, `FULL_SCALE`.
 //!
-//! **The targets are the ten continuous controls off the Lines card** (the brief, §12): not the
+//! **The targets are the twelve continuous controls off the Lines card** (the brief, §12, and §13's
+//! Diffusion and Density): not the
 //! switches (an LFO flipping one would be a structural fade at every edge), not the Lines card's
 //! faders (the tap motion is theirs), not the LFOs' own controls.
 
@@ -34,28 +35,44 @@ pub const SOURCES: usize = 2;
 /// Their names, in source order: what each route's row reads.
 pub const SOURCE_NAMES: [&str; SOURCES] = ["LFO 1", "LFO 2"];
 
-/// The targets: the ten continuous controls off the Lines card, in the cards' order (the brief,
-/// §12): the Room card's four, the Chip card's three, the Movement card's three.
+/// The targets: the twelve continuous controls off the Lines card, in the cards' order (the brief,
+/// §12 and §13): the Room card's six, the Chip card's three, the Movement card's three. **An index
+/// is the room's own**, never stored: a route's parameters are named by its target's id.
 pub mod target {
     pub const SIZE: usize = 0;
     pub const RATIO: usize = 1;
     pub const COUPLE: usize = 2;
     pub const DECAY: usize = 3;
-    pub const BIAS: usize = 4;
-    pub const DRIVE: usize = 5;
-    pub const TONE: usize = 6;
-    pub const WOBBLE: usize = 7;
+    /// The input diffusers' share (the brief, §13).
+    pub const DIFFUSION: usize = 4;
+    /// The loop allpasses' share (the brief, §13).
+    pub const DENSITY: usize = 5;
+    pub const BIAS: usize = 6;
+    pub const DRIVE: usize = 7;
+    pub const TONE: usize = 8;
+    pub const WOBBLE: usize = 9;
     /// Wobble's Rate.
-    pub const RATE: usize = 8;
-    pub const MIX: usize = 9;
+    pub const RATE: usize = 10;
+    pub const MIX: usize = 11;
 }
 
 /// How many targets the room declares.
-pub const TARGETS: usize = 10;
+pub const TARGETS: usize = 12;
 
 /// Their names, in target order: each one its parameter's, so a route reads *Size from LFO 1*.
 pub const TARGET_NAMES: [&str; TARGETS] = [
-    "Size", "Ratio", "Couple", "Decay", "Bias", "Drive", "Tone", "Wobble", "Rate", "Mix",
+    "Size",
+    "Ratio",
+    "Couple",
+    "Decay",
+    "Diffusion",
+    "Density",
+    "Bias",
+    "Drive",
+    "Tone",
+    "Wobble",
+    "Rate",
+    "Mix",
 ];
 
 /// Which of the standard's performance sources each source is: neither, both being the room's own

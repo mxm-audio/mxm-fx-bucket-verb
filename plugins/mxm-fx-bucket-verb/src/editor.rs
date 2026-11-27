@@ -38,7 +38,7 @@ use crate::telemetry::Telemetry;
 /// The opening size: the quarter-4K budget hugged to the four cards on one row, which
 /// `tests::the_opening_size_is_the_budget_hugged` holds and `tests::the_panel_fits_the_editor` pins
 /// the height of.
-const REFERENCE: (u32, u32) = (1471, 689);
+const REFERENCE: (u32, u32) = (1471, 813);
 
 /// The smallest the window may be: the widest card and the app bar at its last compact step
 /// (`tests::the_minimum_window_holds_the_widest_card`, `tests::the_app_bar_holds_in_the_minimum_window`).

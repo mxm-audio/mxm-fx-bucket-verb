@@ -11,19 +11,30 @@
 //! Size's routes push it down into its floor, where the clamp holds it, and Ratio's barely move it
 //! off unity.
 //!
+//! **Diffuse** (P9): the same room with Diffusion and Density at full, the ten chip allpasses
+//! running beside the two lines; in **moving** the routes take both up and down across their travel.
+//!
 //! `cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_cpu_spike`; with `STILL=1` the
-//! clocks hold still, which tells the tracking filters' redesign from the ticks themselves.
+//! clocks hold still, which tells the tracking filters' redesign from the ticks themselves; `RATE=48000`
+//! measures at another host rate.
 
 use mxm_fx_bucket_verb_dsp::routing::{SOURCES, TARGETS, target};
 use mxm_fx_bucket_verb_dsp::{Controls, FilterMode, LfoShape, Line, Room, Shape, TAPS, TapMotion};
 use std::time::Instant;
 
-const FS: f32 = 96_000.0;
+/// The host's rate: 96 kHz, or `RATE`'s.
+fn rate() -> f32 {
+    std::env::var("RATE")
+        .ok()
+        .and_then(|r| r.parse().ok())
+        .unwrap_or(96_000.0)
+}
 const SECONDS: f64 = 10.0;
-/// The mean share of the block's time the room may take on one core. **Chosen**, about twice the
-/// worst measured on the work machine (2026-11-25: 8.0 % for the 3328 and 4096 chips at the cap,
-/// 5.4 % for the 1024, at 96 kHz): at the cap a bucket brigade's cost is its clock, each line walking
-/// three and a half ticks through three filters every host sample.
+/// The mean share of the block's time the room may take on one core. **Chosen** at P3, about twice
+/// the worst then measured (8.0 % at 96 kHz, the 3328 and 4096 chips at the cap): at the cap a bucket
+/// brigade's cost is its clock, each line walking three and a half ticks through three filters every
+/// host sample. With the delay's chips stepped by recurrence and the ten diffusers at full, the
+/// costliest room is 9.0 % (2026-11-27, NOTES.md), so it still holds.
 const MEAN_BUDGET: f64 = 0.15;
 
 fn main() {
@@ -63,11 +74,16 @@ fn main() {
         rate_hz: 20.0,
         smooth: 0.5,
     };
-    for (what, c) in [("room", c), ("moving", moving)] {
+    let diffuse = Controls {
+        diffusion: 1.0,
+        density: 1.0,
+        ..c
+    };
+    for (what, c) in [("room", c), ("diffuse", diffuse), ("moving", moving)] {
         for chip in [Line::S1024, Line::S3328, Line::S4096] {
             for block in [64usize, 512] {
                 let mut room = Room::new(
-                    FS,
+                    rate(),
                     Shape {
                         chip,
                         filter: FilterMode::Tracking,
@@ -75,9 +91,15 @@ fn main() {
                     &c,
                 );
                 room.set_snap(false);
+                // `CASCADE=short` or `long`: two input allpasses a cascade, to weigh against four.
+                match std::env::var("CASCADE").as_deref() {
+                    Ok("short") => room.set_input_cascade([true, true, false, false]),
+                    Ok("long") => room.set_input_cascade([false, false, true, true]),
+                    _ => {}
+                }
                 let mut seed = 0x1234_5678u32;
-                let blocks = (SECONDS * FS as f64) as usize / block;
-                let budget = block as f64 / FS as f64;
+                let blocks = (SECONDS * rate() as f64) as usize / block;
+                let budget = block as f64 / rate() as f64;
                 let (mut worst, mut total) = (0f64, 0f64);
                 let mut sink = 0f32;
                 for _ in 0..blocks {

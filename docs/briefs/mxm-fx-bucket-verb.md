@@ -233,19 +233,22 @@ change.
 | Parameter (id) | Range, curve, default | What it does that nothing else does |
 |---|---|---|
 | **Diffusion** (`diffusion`) | 0–100 %, linear; 0 | The share of each line's input that first passes four chip allpasses in series (a cascade per line's input, never a summed one), the rest going in directly: each echo arrives as a burst rather than a click. Their delays Dattorro's input diffusers' (4.8, 3.6, 12.7 and 9.3 ms), each a 1024-stage chip clocked to its delay; their gains his 0.75, 0.75, 0.625 and 0.625 |
-| **Density** (`density`) | 0–100 %, linear; 0 | The share of each line's feedback that passes one chip allpass inside the loop, the rest directly: the echoes multiply every lap instead of adding up, so the tail blooms sooner. Its delay a fixed fraction of its own line's loop, clocked from that line's clock, so Size and Wobble move it with the line; its gain Dattorro's decay diffusion, 0.7 |
+| **Density** (`density`) | 0–100 %, linear; 0 | The share of each line's feedback that passes one chip allpass inside the loop, the rest directly: the echoes multiply every lap instead of adding up, so the tail blooms sooner. Its delay a fixed fraction of its own line's loop, clocked from that line's clock, so Size and Wobble move it with the line; its gain Dattorro's decay diffusion, 0.7. **Its top sends 90 % of the feedback through** (the owner, 2026-11-26: "Top at 90 %"): with all of it, one bass octave of a small room rang 1.5 × Decay |
 
 **Why a share and not the allpass's gain**: an allpass at zero gain is not a bypass but a plain delay
 (the four in series would add about 30 ms before the room, and one in the loop would lengthen the lap).
 So each control blends the direct path with the allpass path. **At 0 the chips are bypassed and not run**:
 today's room to the bit, and doing nothing costs nothing. Raised from 0, a path's chips start from
 silence, so it fades in with the knob. **Stability and the decay law are measured, not assumed**: a chip
-is not an ideal delay, so the allpasses' gains are those the plan's feasibility gate finds stable, and
-the loop's decay law is fitted until Decay still means the T60 at every Density.
+is not an ideal delay, so the allpasses' gains are those the plan's feasibility gate found stable
+(Dattorro's own), a loop allpass's clock is held lower than the lines' (faster, it rang inside the
+loop), and the loop's decay law is fitted so Decay still means the T60 at every Density. **The cost**:
+at 0 nothing; at full, the costliest room is 9.0 % of a core at 96 kHz, on the delay's chips stepped
+by recurrence (P9; 23.7 % before), within the plan's 15 %.
 
 **Where they sit**: the input allpasses after Tone and Drive, since they are chips and take the driven
 level as the lines do; the loop allpass after the matrix, before the line it feeds. **On the Room card**,
-beside Decay. **LFO targets** like every control off the Lines card (the owner's rule for §12):
+a row of their own under Ratio, Couple and Decay, above Sign. **LFO targets** like every control off the Lines card (the owner's rule for §12):
 `mod_diffusion_lfo1`, `mod_density_lfo1` and their LFO 2 twins, each with its presence, eight more route
 parameters. **Not on the controller** (no role, as the brief's *Control map* keeps it). Init is 0 and 0:
 the room P1 heard.
@@ -266,7 +269,11 @@ owner found by playing: Couple at 100 %, Ratio away from simple ratios, taps ope
 the tap motion turning them into a moving cluster, Wobble and the LFOs smearing the modes, and Sizes long
 enough not to ring as a comb. **Most of the bank is rooms, halls, chambers, plates and washes**; echoes,
 corridors and rings stay as a minority that shows what the controls do. Chosen by ear at P8, after the
-movement exists; none may clip at −2 dBFS, none inaudible.
+movement exists; none may clip at −2 dBFS, none inaudible. **Re-tuned at P10 with Diffusion and
+Density where they fit, still the chips' sound** (the owner, 2026-11-27: "Update the presets to use it
+where it fits. We still want to keep them bbd like"): the most on halls, plates and washes, the halls
+back on long Sizes; the least on the chips' own spaces; none on the echoes and rings but Echo hall's
+Density.
 
 ## Control map
 
@@ -278,18 +285,20 @@ page of its own is a decision of its own if the reverb goes to the beta testers.
 
 ## Implementation notes that belong to the brief
 
-- **The device is the delay's crate, as it is.** A change there changes this room; it is heard on both.
+- **The device is the delay's crate, as it is**, the lines and the ten diffusers alike. A change there
+  changes this room; it is heard on both.
 - **The loop's gain law is measured, not reasoned about**: divided by the chip's slope at rest, held under
   its steepest, the faster clock held under 3.5 × the host's rate. `bucket_verb_stability` proves them;
   rerun it after any change to the loop.
-- **The snap's K is 2.025** (`bucket_verb_snap_calibration`), pinned at P3 with its harness.
+- **The snap's K is measured** (`SNAP_K`, `bucket_verb_snap_calibration`), pinned at P3 with its harness
+  and raised at P9 with the diffusers in.
 - **Ratio's marks** need a value-to-text that prints `φ` at the golden ratio, and a parser that takes it.
 
 ## Deliberate deviations from the design system
 
 | § | Rule | Deviation | Why |
 |---|---|---|---|
-| §14.2 | Three to five parameters users reach for most | Thirty-two parameters; five named as reached for most | §2, the owner's ruling of 2026-09-05 |
+| §14.2 | Three to five parameters users reach for most | Ninety-two parameters (the room's thirty-two, §12's fifty, §13's ten); five named as reached for most | §2, the owner's ruling of 2026-09-05 |
 | §5.3 | Each instrument has an identity accent | The collection accent is kept | §7 |
 | §14.5 | Advanced controls and disclosure | No advanced zone | §5 |
 
@@ -307,4 +316,5 @@ page of its own is a decision of its own if the reverb goes to the beta testers.
   `the_pages_hold_at_one_and_two_times`).
 - [x] §12's two LFOs, routes and tap motion approved by the owner (2026-11-25: "I approve 1"), and
   with them their ids; built at P7 (P7b and P7c).
-- [ ] §13's Diffusion and Density approved by the owner (P9's gate), and with them their ids.
+- [x] §13's Diffusion and Density approved by the owner (2026-11-26: "yes continue"), and with them
+  their ids; built at P9.

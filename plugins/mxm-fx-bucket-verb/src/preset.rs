@@ -11,15 +11,15 @@
 //! a table in the panel's words; `cargo xtask bundle` checks and installs them for the plugin's
 //! version, where the plugin reads them. Init, generated from the defaults, comes first.
 //!
-//! # Older presets and projects load with the movement off
+//! # Older presets and projects load with the movement off and the diffusers out
 //!
-//! The brief's §12 added fifty parameters after presets and projects were written without them. **A
-//! preset** that does not name one writes its default (`default_missing_legacy_parameter`), so a P6
-//! preset loaded over an instance with routes, syncs and Motion on turns them all off and reports
-//! nothing missing; a route's dormant amount is not saved while the route is absent
-//! (`omit_captured_parameter`). **A project** restores only what its state names, so
-//! [`add_movement_off`] writes the missing ones into it, each as its own type, and into its loaded
-//! preset's baseline, which then stays clean.
+//! The brief's §12 added fifty parameters, and §13 Diffusion, Density and their eight routes, after
+//! presets and projects were written without them. **A preset** that does not name one writes its
+//! default (`default_missing_legacy_parameter`), so a P6 or P8 preset loaded over an instance with
+//! routes, syncs, Motion or the diffusers on turns them all off and reports nothing missing; a
+//! route's dormant amount is not saved while the route is absent (`omit_captured_parameter`). **A
+//! project** restores only what its state names, so [`add_later_off`] writes the missing ones into
+//! it, each as its own type, and into its loaded preset's baseline, which then stays clean.
 
 use std::sync::RwLock;
 
@@ -49,10 +49,11 @@ impl mxm_preset::Instrument for MxmFxBucketVerbParams {
         &self.preset
     }
 
-    /// **Every parameter the movement added loads at its default from a file that does not name
-    /// it**: the LFOs, the tap motion and the routes are still, as the file meant.
+    /// **Every parameter added after the room's thirty-two loads at its default from a file that
+    /// does not name it**: the LFOs, the tap motion and the routes are still, and the diffusers
+    /// out, as the file meant.
     fn default_missing_legacy_parameter(&self, id: &str) -> bool {
-        MxmFxBucketVerbParams::is_movement(id)
+        MxmFxBucketVerbParams::is_later(id)
     }
 
     /// **An absent route's dormant amount is not saved**: nothing hears it, and resolving the
@@ -92,8 +93,8 @@ pub static FACTORY_FILES: std::sync::LazyLock<Vec<(&'static str, &'static str)>>
             .collect()
     });
 
-/// The movement's switches: the LFOs' and the tap motion's syncs, and every route's presence.
-fn movement_switches(p: &MxmFxBucketVerbParams) -> Vec<(&'static str, &BoolParam)> {
+/// The later switches: the LFOs' and the tap motion's syncs, and every route's presence.
+fn later_switches(p: &MxmFxBucketVerbParams) -> Vec<(&'static str, &BoolParam)> {
     let mut out = vec![
         ("lfo1_sync", &p.lfo1.sync),
         ("lfo2_sync", &p.lfo2.sync),
@@ -107,10 +108,12 @@ fn movement_switches(p: &MxmFxBucketVerbParams) -> Vec<(&'static str, &BoolParam
     out
 }
 
-/// The movement's continuous controls: the LFOs' rates, the tap motion's three, every route's
-/// amount.
-fn movement_floats(p: &MxmFxBucketVerbParams) -> Vec<(&'static str, &FloatParam)> {
+/// The later continuous controls: Diffusion and Density, the LFOs' rates, the tap motion's three,
+/// every route's amount.
+fn later_floats(p: &MxmFxBucketVerbParams) -> Vec<(&'static str, &FloatParam)> {
     let mut out = vec![
+        ("diffusion", &p.diffusion),
+        ("density", &p.density),
         ("lfo1_rate", &p.lfo1.rate),
         ("lfo2_rate", &p.lfo2.rate),
         ("tap_motion", &p.tap_motion),
@@ -125,29 +128,31 @@ fn movement_floats(p: &MxmFxBucketVerbParams) -> Vec<(&'static str, &FloatParam)
     out
 }
 
-/// The movement's stepped controls: the two LFOs' shapes.
-fn movement_enums(p: &MxmFxBucketVerbParams) -> [(&'static str, &EnumParam<LfoShapeChoice>); 2] {
+/// The later stepped controls: the two LFOs' shapes.
+fn later_enums(p: &MxmFxBucketVerbParams) -> [(&'static str, &EnumParam<LfoShapeChoice>); 2] {
     [("lfo1_shape", &p.lfo1.shape), ("lfo2_shape", &p.lfo2.shape)]
 }
 
-/// **The movement P7 added, restored off from an older state**, for `Plugin::filter_state`.
+/// **Everything added after the room's thirty-two, restored off from an older state**: the movement
+/// P7 added and the diffusers P9 did, for `Plugin::filter_state`.
 ///
 /// nice-plug restores only the parameters a state names, so an older project loaded over an
-/// instance with routes, syncs or Motion on would keep them. Each parameter the state is missing is
+/// instance with routes, syncs, Motion or the diffusers on would keep them. Each parameter the state is missing is
 /// written at its default **as its own type**: the switches and presences Off through
-/// `mxm_preset::add_switches_off`, which also gives a loaded preset's baseline their zero; the rates,
-/// Motion's controls and the amounts as their plain defaults; the shapes by their ids. A loaded
+/// `mxm_preset::add_switches_off`, which also gives a loaded preset's baseline their zero; the
+/// shares, the rates, Motion's controls and the amounts as their plain defaults; the shapes by their
+/// ids. A loaded
 /// preset's baseline that lacks one of those gains its normalised default, so an otherwise
 /// unchanged preset does not reopen as Modified. A state or a baseline that names an id keeps it.
-pub fn add_movement_off(state: &mut PluginState) {
+pub fn add_later_off(state: &mut PluginState) {
     let defaults = MxmFxBucketVerbParams::default();
-    let switches: Vec<&str> = movement_switches(&defaults)
+    let switches: Vec<&str> = later_switches(&defaults)
         .into_iter()
         .map(|(id, _)| id)
         .collect();
     mxm_preset::add_switches_off(state, &switches);
 
-    let mut typed: Vec<(&str, ParamValue, f32)> = movement_floats(&defaults)
+    let mut typed: Vec<(&str, ParamValue, f32)> = later_floats(&defaults)
         .into_iter()
         .map(|(id, p)| {
             (
@@ -157,7 +162,7 @@ pub fn add_movement_off(state: &mut PluginState) {
             )
         })
         .collect();
-    for (id, p) in movement_enums(&defaults) {
+    for (id, p) in later_enums(&defaults) {
         let ids = <LfoShapeChoice as nice_plug::prelude::Enum>::ids().unwrap_or(&[]);
         let index = nice_plug::prelude::Enum::to_index(p.default_plain_value());
         typed.push((
@@ -253,21 +258,21 @@ mod tests {
     /// **The movement's parameters by type are exactly the fifty §12 added**, each once, each opted
     /// into the missing-parameter bridge.
     #[test]
-    fn the_movement_by_type_is_the_fifty() {
+    fn the_later_parameters_by_type_are_the_sixty() {
         let p = params();
-        let mut typed: Vec<&str> = movement_switches(&p).iter().map(|(id, _)| *id).collect();
-        typed.extend(movement_floats(&p).iter().map(|(id, _)| *id));
-        typed.extend(movement_enums(&p).iter().map(|(id, _)| *id));
+        let mut typed: Vec<&str> = later_switches(&p).iter().map(|(id, _)| *id).collect();
+        typed.extend(later_floats(&p).iter().map(|(id, _)| *id));
+        typed.extend(later_enums(&p).iter().map(|(id, _)| *id));
         let mut movement: Vec<String> = p
             .param_map()
             .into_iter()
             .map(|(id, ..)| id)
-            .filter(|id| MxmFxBucketVerbParams::is_movement(id))
+            .filter(|id| MxmFxBucketVerbParams::is_later(id))
             .collect();
         movement.sort_unstable();
         typed.sort_unstable();
         assert_eq!(typed, movement);
-        assert_eq!(typed.len(), 50);
+        assert_eq!(typed.len(), 60);
         for id in &typed {
             assert!(p.default_missing_legacy_parameter(id), "{id}");
         }
@@ -304,8 +309,8 @@ mod tests {
         fn set_state(&self, _: PluginState) {}
     }
 
-    /// An instance with the movement on: routes present at depths, every sync on, Motion and Smooth
-    /// up, the LFOs moved off their defaults.
+    /// An instance with everything later on: routes present at depths, every sync on, Motion and
+    /// Smooth up, the LFOs moved off their defaults, Diffusion and Density up.
     fn moving() -> MxmFxBucketVerbParams {
         use nice_plug::params::InternalParamMut;
         let p = params();
@@ -314,24 +319,27 @@ mod tests {
                 let _ = param._internal_set_normalized_value(n);
             }
         }
-        for (_, switch) in movement_switches(&p) {
+        for (_, switch) in later_switches(&p) {
             set(switch, 1.0);
         }
-        for (_, float) in movement_floats(&p) {
+        for (_, float) in later_floats(&p) {
             set(float, 0.83);
         }
-        for (_, shape) in movement_enums(&p) {
+        for (_, shape) in later_enums(&p) {
             set(shape, 1.0);
         }
         p
     }
 
-    /// Whether every parameter the movement added is at its default.
+    /// Whether every parameter added after the room's thirty-two is at its default.
     fn still(p: &MxmFxBucketVerbParams) -> Result<(), String> {
+        still_where(p, MxmFxBucketVerbParams::is_later)
+    }
+
+    /// Whether every parameter `which` names is at its default.
+    fn still_where(p: &MxmFxBucketVerbParams, which: fn(&str) -> bool) -> Result<(), String> {
         for (id, param) in p.parameters() {
-            if MxmFxBucketVerbParams::is_movement(id)
-                && param.normalised() != param.default_normalised()
-            {
+            if which(id) && param.normalised() != param.default_normalised() {
                 return Err(format!("{id} at {}", param.text()));
             }
         }
@@ -356,20 +364,40 @@ mod tests {
         ),
     ];
 
-    /// **A P6 preset loaded over an instance with routes, syncs and Motion on turns them all off,
-    /// reports no missing parameter, and stays clean**: P6's files, which a user may have saved
-    /// beside, as a project may hold their state.
+    /// Three of P8's factory presets, written with the movement and before the diffusers, kept as
+    /// they shipped (`tests/p8-presets/`, from 62d26b5): a hall with a Size route present, a pad
+    /// with a Tone route present, and a room with neither.
+    const P8_PRESETS: [(&str, &str); 3] = [
+        (
+            "Concert hall",
+            include_str!("../tests/p8-presets/concert-hall.json"),
+        ),
+        (
+            "Pad space",
+            include_str!("../tests/p8-presets/pad-space.json"),
+        ),
+        ("Air", include_str!("../tests/p8-presets/air.json")),
+    ];
+
+    /// **A P6 or P8 preset loaded over an instance with routes, syncs, Motion and both diffusers on
+    /// turns what it does not name off, reports no missing parameter, and stays clean**: P6's
+    /// files, from before the movement, and P8's, from before the diffusers, which a user may have
+    /// saved beside, as a project may hold their state.
     #[test]
-    fn a_p6_preset_turns_the_movement_off_and_stays_clean() {
-        for (name, json) in P6_PRESETS {
+    fn an_older_preset_turns_what_it_lacks_off_and_stays_clean() {
+        let p6 = P6_PRESETS.map(|(name, json)| (name, json, "P6"));
+        let p8 = P8_PRESETS.map(|(name, json)| (name, json, "P8"));
+        for (name, json, era) in p6.into_iter().chain(p8) {
             let p = moving();
             let preset = Preset::parse(json, crate::CLAP_ID).expect("a factory preset");
+            let lacks: fn(&str) -> bool = if era == "P6" {
+                MxmFxBucketVerbParams::is_later
+            } else {
+                is_diffusion
+            };
             assert!(
-                preset
-                    .params
-                    .keys()
-                    .all(|id| !MxmFxBucketVerbParams::is_movement(id)),
-                "{name} is no longer a P6 preset"
+                !preset.params.keys().any(|id| lacks(id)),
+                "{name} is no longer a {era} preset"
             );
             let (writes, problems) = preset.resolve(&p);
             assert!(problems.is_empty(), "{name}: {problems:?}");
@@ -383,7 +411,7 @@ mod tests {
             for (_, param, value) in writes {
                 param.set(&setter, value);
             }
-            still(&p).unwrap_or_else(|what| panic!("{name}: {what} after loading"));
+            still_where(&p, lacks).unwrap_or_else(|what| panic!("{name}: {what} after loading"));
             let identity = PresetIdentity {
                 loaded: Some(mxm_preset::LoadedPreset {
                     name: name.to_owned(),
@@ -423,9 +451,9 @@ mod tests {
         );
     }
 
-    /// An older state as nice-plug saves one: the room's thirty-two of `p`, as their own types, and
-    /// a loaded preset whose baseline has only those.
-    fn older_state(p: &MxmFxBucketVerbParams) -> PluginState {
+    /// An older state as nice-plug saves one: the parameters of `p` that `kept` keeps, as their own
+    /// types, and a loaded preset whose baseline has only those.
+    fn state_of(p: &MxmFxBucketVerbParams, kept: impl Fn(&str) -> bool) -> PluginState {
         use nice_plug::params::internals::ParamPtr;
         let mut state = PluginState {
             version: String::new(),
@@ -433,7 +461,7 @@ mod tests {
             fields: Default::default(),
         };
         for (id, ptr, _) in p.param_map() {
-            if MxmFxBucketVerbParams::is_movement(&id) {
+            if !kept(&id) {
                 continue;
             }
             // SAFETY: the pointers are into `p`, alive for this call.
@@ -453,7 +481,7 @@ mod tests {
         }
         let baseline = mxm_preset::identity::snapshot(p)
             .into_iter()
-            .filter(|(id, _)| !MxmFxBucketVerbParams::is_movement(id))
+            .filter(|(id, _)| kept(id))
             .collect();
         let identity = PresetIdentity {
             loaded: Some(mxm_preset::LoadedPreset {
@@ -500,33 +528,60 @@ mod tests {
         *p.preset.write().unwrap() = identity;
     }
 
-    /// **An older project restores the movement off, and its loaded preset stays clean**: a state
-    /// from before the movement, restored over an instance with routes, syncs and Motion on, as
-    /// nice-plug restores one after `Plugin::filter_state`.
+    /// A P6 state: the room's thirty-two alone.
+    fn older_state(p: &MxmFxBucketVerbParams) -> PluginState {
+        state_of(p, |id| !MxmFxBucketVerbParams::is_later(id))
+    }
+
+    /// Whether `id` is one of §13's: Diffusion, Density or one of their routes.
+    fn is_diffusion(id: &str) -> bool {
+        use mxm_fx_bucket_verb_dsp::routing::target;
+        crate::params::DIFFUSION_CONTROLS.contains(&id)
+            || matches!(crate::routes::route_of(id),
+                Some((t, ..)) if t == target::DIFFUSION || t == target::DENSITY)
+    }
+
+    /// **An older project restores the movement off and the diffusers out, and its loaded preset
+    /// stays clean**: a state from before the movement (P6), and one from before the diffusers
+    /// (P8, the movement in it), each restored over an instance with routes, syncs, Motion and both
+    /// shares on, as nice-plug restores one after `Plugin::filter_state`.
     #[test]
     fn an_older_state_restores_the_movement_off_and_stays_clean() {
         use nice_plug::prelude::Plugin as _;
-        let mut state = older_state(&params());
-        crate::MxmFxBucketVerb::filter_state(&mut state);
-        assert_eq!(state.params.len(), 82, "every parameter is in the state");
-        let p = moving();
-        restore(&state, &p);
-        still(&p).unwrap_or_else(|what| panic!("{what} after the restore"));
-        assert_eq!(
-            mxm_preset::identity::loaded(&p),
-            mxm_preset::identity::Loaded::Clean {
-                name: "Hall".to_owned(),
-                origin: mxm_preset::Origin::Factory,
-            }
-        );
+        for (era, mut state) in [
+            ("P6", older_state(&params())),
+            ("P8", state_of(&params(), |id| !is_diffusion(id))),
+        ] {
+            crate::MxmFxBucketVerb::filter_state(&mut state);
+            assert_eq!(
+                state.params.len(),
+                92,
+                "{era}: every parameter is in the state"
+            );
+            let p = moving();
+            restore(&state, &p);
+            still(&p).unwrap_or_else(|what| panic!("{era}: {what} after the restore"));
+            assert_eq!(
+                mxm_preset::identity::loaded(&p),
+                mxm_preset::identity::Loaded::Clean {
+                    name: "Hall".to_owned(),
+                    origin: mxm_preset::Origin::Factory,
+                },
+                "{era}"
+            );
+        }
         // A state that names them keeps its own.
         let p = moving();
         let mut current = older_state(&p);
         current
             .params
             .insert("tap_motion".to_owned(), ParamValue::F32(0.4));
+        current
+            .params
+            .insert("density".to_owned(), ParamValue::F32(0.7));
         crate::MxmFxBucketVerb::filter_state(&mut current);
         assert!(matches!(current.params["tap_motion"], ParamValue::F32(v) if v == 0.4));
+        assert!(matches!(current.params["density"], ParamValue::F32(v) if v == 0.7));
     }
 
     /// A preset saved from a moved patch reads back where it was set: the format's round trip

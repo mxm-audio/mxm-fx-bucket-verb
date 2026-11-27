@@ -5,24 +5,27 @@ Parent: [`../../AGENTS.md`](../../AGENTS.md)
 # Purpose
 
 The room, as plain Rust: two of mxm-bucket-delay's lines, their clocks, their taps, the matrix that
-joins them and the gains that decay them, and their movement: two LFOs on the collection's shared
-routing and the tap motion (the brief, §12). Free of any plugin-framework types, so the whole signal
+joins them and the gains that decay them, their movement: two LFOs on the collection's shared
+routing and the tap motion (the brief, §12), and their diffusion: chip allpasses at each line's input
+and in its loop (§13). Free of any plugin-framework types, so the whole signal
 path is testable with `cargo test` and no host involved. The plan is ops'
 `plans/plan-mxm-fx-bucket-verb.md`; the measurements and the reasoning behind each contract are in
 [NOTES.md](NOTES.md).
 
 # Ownership
 
-Owns `src/` (`lib.rs`, `room.rs`, `matrix.rs`, `tilt.rs`, `routing.rs` the sources, targets and
+Owns `src/` (`lib.rs`, `room.rs`, `allpass.rs` the chip allpass, `matrix.rs`, `tilt.rs`, `routing.rs` the sources, targets and
 graph, `travel.rs` each target's travel, `conformance.rs` the routing as the standard checks it),
 `tests/verification.rs` (the plan's Verification), `tests/movement.rs` (P7's), `examples/`
 (`bucket_verb_spike.rs`, `bucket_verb_stability.rs`, `bucket_verb_snap_calibration.rs`,
-`bucket_verb_cpu_spike.rs`, `bucket_verb_motion_probe.rs`, `bucket_verb_density_sweep.rs`, and `support/`) and `Cargo.toml`.
+`bucket_verb_cpu_spike.rs`, `bucket_verb_motion_probe.rs`, `bucket_verb_density_sweep.rs`,
+`bucket_verb_allpass_gate.rs`, `bucket_verb_diffusion_sweep.rs`, `bucket_verb_density_decay.rs`, and
+`support/`) and `Cargo.toml`.
 
 Does **not** own the LFO: both LFOs and the tap motion's twelve are mxm-kit's `mxm_lfo::Lfo`, the
 collection's standard one, and the routing's frame, compaction and sum are `mxm-modulation`'s.
 
-Does **not** own the device: the lines are `mxm-bucket-delay-dsp`'s `Bbd`, used as it is (the plan's
+Does **not** own the device: the lines and the diffusers are `mxm-bucket-delay-dsp`'s `Bbd`, used as it is (the plan's
 R4). A device change belongs there, heard on both products before it lands; if this room ever needs
 one the delay does not, it takes a copy, each copied file naming its source commit.
 
@@ -130,6 +133,30 @@ one the delay does not, it takes a copy, each copied file naming its source comm
 - **`Room::tap_levels` is each tap's level in force** while the room runs, and `None` while it is
   Idle or Off, when each tap will start from its fader.
 
+## Diffusion and Density (the brief, §13)
+
+- **A chip allpass is Schroeder's form around one of the delay's chips** (`allpass::ChipAllpass`,
+  `DIFFUSER_CHIP`, read at its last tap), so its stability is measured, never assumed: the gains are
+  the ones `bucket_verb_allpass_gate` found never to gain ([NOTES.md](NOTES.md#the-chip-allpasses-gains-are-measured)).
+- **Diffusion: four in series at each line's input**, after Tone and Drive, at Dattorro's
+  `INPUT_DELAYS_S` and `INPUT_GAINS`, each clocked to its delay; **a cascade per input, never a
+  summed one**. **Density: one inside each line's loop**, after the matrix, its delay
+  `LOOP_FRACTIONS` of its own line's loop and clocked from that line's clock, so Size and Wobble move
+  it; held under `LOOP_CLOCK_MULTIPLE` × the host's rate, lower than the lines'; its gain
+  `LOOP_GAIN`, the sign turned as Dattorro's tank turns it.
+- **Each knob is a share, blended with the direct path**, never the allpass's gain: at zero gain
+  an allpass is a plain delay. Density's share is the knob times `DENSITY_TOP`, so a direct path
+  always damps what the allpass delays most.
+- **At zero neither path is run**: the room without them, to the bit. A share's smoother lands on
+  zero (`SHARE_FLOOR`) and its chips empty; raised from zero, a path starts from silence.
+- **The decay law with Density is fitted, not derived**: each line's gain is set from its loop delay
+  plus `density_delay(d)` times its loop allpass's (`DENSITY_LAW`, from `bucket_verb_density_decay
+  fit` and `tools/fit_density_decay.py`), exactly zero at zero
+  (`the_density_law_is_its_points_and_nothing_at_zero`, `the_decay_law_holds_per_band` at Density
+  50 and 100 %). **Refit after any change to the loop allpass** ([NOTES.md](NOTES.md#the-decay-law-with-density-in-the-loop)).
+- They park with the room, and `SNAP_K` is measured with
+  them in. Both are LFO targets (`target::DIFFUSION`, `target::DENSITY`).
+
 ## Realtime and numbers
 
 - No allocation in `process`, through every activity, a structural change and every route moving
@@ -162,6 +189,9 @@ cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_stability --
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_snap_calibration -- tools/data/snap-calibration.tsv
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_cpu_spike   # a block's cost against its budget
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_motion_probe -- tools/data/motion-probe   # what the tap motion and the clock routes add
+cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_allpass_gate -- tools/data/allpass-gate.tsv   # the chip allpasses' stable gains
+cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_density_decay -- fit > tools/data/density-decay-fit.tsv && python3 tools/fit_density_decay.py tools/data/density-decay-fit.tsv
+cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_diffusion_sweep -- tools/data/diffusion-sweep && python3 tools/echo_density.py tools/data/diffusion-sweep
 python3 tools/make_page.py                   # the listening page and the sheets of the spike's renders
 ```
 

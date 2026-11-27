@@ -6,8 +6,8 @@
   "_comment": "`v` is the value and is authoritative. `text` is this plugin's own formatting of it, kept so the file can be read, and is never loaded.",
   "params": {
     "a_level": {
-      "v": 0.84603065,
-      "text": "-2.0 dB"
+      "v": 0.7781278,
+      "text": "-6.0 dB"
     },
     "a_pan": {
       "v": 0.0,
@@ -38,8 +38,8 @@
       "text": "100 %"
     },
     "b_level": {
-      "v": 0.84603065,
-      "text": "-2.0 dB"
+      "v": 0.7781278,
+      "text": "-6.0 dB"
     },
     "b_pan": {
       "v": 1.0,
@@ -84,6 +84,14 @@
     "decay": {
       "v": 1.0,
       "text": "20.0 s"
+    },
+    "density": {
+      "v": 0.85,
+      "text": "85 %"
+    },
+    "diffusion": {
+      "v": 0.9,
+      "text": "90 %"
     },
     "drive": {
       "v": 0.4256912,
@@ -142,6 +150,22 @@
       "text": "Off"
     },
     "mod_decay_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_density_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_density_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_diffusion_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_diffusion_lfo2on": {
       "v": 0.0,
       "text": "Off"
     },
@@ -222,8 +246,8 @@
       "text": "Minus"
     },
     "size": {
-      "v": 0.46880332,
-      "text": "30 ms"
+      "v": 0.5697983,
+      "text": "50 ms"
     },
     "size_sync": {
       "v": 0.0,

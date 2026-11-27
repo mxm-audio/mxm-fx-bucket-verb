@@ -42,6 +42,9 @@ fn room_at(fs: f32, shape: Shape, c: &Controls, silent: bool) -> Room {
         for l in r.lines_mut() {
             l.silence_noise();
         }
+        for ap in r.diffusers_mut() {
+            ap.chip_mut().silence_noise();
+        }
     }
     r
 }
@@ -143,11 +146,12 @@ fn the_delay_law_holds_per_tap_at_every_rate() {
     }
 }
 
-/// Verification 3: The decay law, per octave band, read by the collection's analyser.
+/// Verification 3: The decay law, per octave band, read by the collection's analyser; **and with
+/// the loop allpasses in it**, at Density 50 and 100 % (P9c: the law fitted, not derived).
 #[test]
 fn the_decay_law_holds_per_band() {
     let init = Controls::default();
-    for (id, c) in [
+    let cases = [
         ("init", init),
         (
             "size 25 ms",
@@ -193,7 +197,21 @@ fn the_decay_law_holds_per_band() {
                 ..init
             },
         ),
-    ] {
+    ];
+    let with_density = |density: f32| {
+        cases.map(|(id, c)| {
+            (
+                format!("{id}, density {:.0} %", density * 100.0),
+                Controls { density, ..c },
+            )
+        })
+    };
+    for (id, c) in cases
+        .map(|(id, c)| (id.to_string(), c))
+        .into_iter()
+        .chain(with_density(0.5))
+        .chain(with_density(1.0))
+    {
         let (a, slowest) = analysed(Shape::default(), &c);
         let t30 = |b: &mxm_classic_verb_fit::Band| match &b.reading {
             BandReading::Measured(d) => d.t30_s,
@@ -210,12 +228,15 @@ fn the_decay_law_holds_per_band() {
             "{id}: 500 Hz T30 {mid:.2} s for Decay {}",
             c.decay_s
         );
+        // No band rings on past Decay, the loop allpasses in it too: Density's top keeps a tenth of
+        // the feedback direct, which damps the frequencies an allpass delays most (P9c).
+        let ceiling = 1.10;
         for b in &a.bands {
             match t30(b) {
                 Some(t) => {
                     let t = t as f64;
                     assert!(
-                        t <= 1.10 * c.decay_s,
+                        t <= ceiling * c.decay_s,
                         "{id}: {} Hz T30 {t:.2} s",
                         b.centre_hz
                     );

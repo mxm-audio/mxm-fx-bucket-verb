@@ -1,5 +1,6 @@
 //! The routing parameters: one presence and one amount per *(target, source)* pair, the brief's §12
-//! on the collection's shared routing, in mxm-mono-01's shape.
+//! on the collection's shared routing, in mxm-mono-01's shape, and §13's Diffusion and Density
+//! among the targets.
 //!
 //! The derive needs concrete fields and the room's source list is its own, so the structs are
 //! declared here; what is shared is everything around them: `mxm_modulation_params` reads, formats
@@ -9,7 +10,8 @@
 //!
 //! One `#[nested(id_prefix = …)]` per target, so a pair's ids are `mod_<target>_<source>` and
 //! `mod_<target>_<source>on`, mechanically derived and never typed. **Permanent**, like every id in
-//! this collection (the owner approved them with the brief's §12, 2026-11-25).
+//! this collection (the owner approved them with the brief's §12, 2026-11-25, and Diffusion's and
+//! Density's with §13, 2026-11-26).
 //!
 //! # An amount is a fraction of the target's whole travel
 //!
@@ -47,6 +49,14 @@ pub const ROUTE_IDS: [[(&str, &str); SOURCES]; TARGETS] = [
     [
         ("mod_decay_lfo1", "mod_decay_lfo1on"),
         ("mod_decay_lfo2", "mod_decay_lfo2on"),
+    ],
+    [
+        ("mod_diffusion_lfo1", "mod_diffusion_lfo1on"),
+        ("mod_diffusion_lfo2", "mod_diffusion_lfo2on"),
+    ],
+    [
+        ("mod_density_lfo1", "mod_density_lfo1on"),
+        ("mod_density_lfo2", "mod_density_lfo2on"),
     ],
     [
         ("mod_bias_lfo1", "mod_bias_lfo1on"),
@@ -171,7 +181,7 @@ impl TargetRoutes {
     }
 }
 
-/// All ten targets' routes, in the room's target order: the Room card's four, the Chip card's
+/// All twelve targets' routes, in the room's target order: the Room card's six, the Chip card's
 /// three, the Movement card's three.
 #[derive(Params)]
 pub struct Routes {
@@ -183,6 +193,10 @@ pub struct Routes {
     pub couple: TargetRoutes,
     #[nested(id_prefix = "mod_decay", group = "Modulation - Decay")]
     pub decay: TargetRoutes,
+    #[nested(id_prefix = "mod_diffusion", group = "Modulation - Diffusion")]
+    pub diffusion: TargetRoutes,
+    #[nested(id_prefix = "mod_density", group = "Modulation - Density")]
+    pub density: TargetRoutes,
     #[nested(id_prefix = "mod_bias", group = "Modulation - Bias")]
     pub bias: TargetRoutes,
     #[nested(id_prefix = "mod_drive", group = "Modulation - Drive")]
@@ -211,6 +225,8 @@ impl Routes {
             ratio: TargetRoutes::new(target::RATIO),
             couple: TargetRoutes::new(target::COUPLE),
             decay: TargetRoutes::new(target::DECAY),
+            diffusion: TargetRoutes::new(target::DIFFUSION),
+            density: TargetRoutes::new(target::DENSITY),
             bias: TargetRoutes::new(target::BIAS),
             drive: TargetRoutes::new(target::DRIVE),
             tone: TargetRoutes::new(target::TONE),
@@ -220,13 +236,15 @@ impl Routes {
         }
     }
 
-    /// The ten targets, in target order.
+    /// The twelve targets, in target order.
     pub fn each(&self) -> [&TargetRoutes; TARGETS] {
         [
             &self.size,
             &self.ratio,
             &self.couple,
             &self.decay,
+            &self.diffusion,
+            &self.density,
             &self.bias,
             &self.drive,
             &self.tone,

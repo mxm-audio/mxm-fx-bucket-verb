@@ -109,6 +109,8 @@ fn controls_of(p: &MxmFxBucketVerbParams, tempo: Option<f64>) -> Controls {
         tone: p.tone.value(),
         drive: p.drive.value(),
         mix: p.mix.value(),
+        diffusion: p.diffusion.value(),
+        density: p.density.value(),
         wobble: p.wobble.value(),
         wobble_rate_hz: p.rate_hz(tempo),
         taps: [taps(0), taps(1)],
@@ -273,12 +275,12 @@ impl Plugin for MxmFxBucketVerb {
         self.params.clone()
     }
 
-    /// **An older project restores the movement off** (the brief, §12): nice-plug restores only what
-    /// a state names, so every parameter P7 added is written into an older state at its default,
-    /// each as its own type, and into its loaded preset's baseline, which then stays clean
-    /// (`preset::add_movement_off`).
+    /// **An older project restores the movement off and the diffusers out** (the brief, §12 and
+    /// §13): nice-plug restores only what a state names, so every parameter added after the room's
+    /// thirty-two is written into an older state at its default, each as its own type, and into its
+    /// loaded preset's baseline, which then stays clean (`preset::add_later_off`).
     fn filter_state(state: &mut PluginState) {
-        preset::add_movement_off(state);
+        preset::add_later_off(state);
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
@@ -509,6 +511,8 @@ mod tests {
         assert_eq!(c.level, dsp.level);
         assert_eq!(c.pan, dsp.pan);
         assert_eq!(c.mix, 0.35, "the brief's Mix");
+        // §13: neither diffuser runs.
+        assert_eq!((c.diffusion, c.density), (0.0, 0.0));
         assert_eq!(plugin.shape(), Shape::default(), "Chip 3328, Tracking");
         // The movement (§12): the LFOs at their rates and Sine, no route, the taps still.
         assert_eq!(c.lfo, dsp.lfo);
@@ -553,6 +557,30 @@ mod tests {
         );
         assert_eq!(c.motion.depth, 0.5);
         assert_eq!(c.motion.smooth, 1.0);
+    }
+
+    /// **Diffusion and Density reach the room as their knobs say**, and their routes as every
+    /// route does (the brief, §13).
+    #[test]
+    fn diffusion_and_density_reach_the_room() {
+        use mxm_fx_bucket_verb_dsp::routing::{source, target};
+        let plugin = plugin(1);
+        let p = &plugin.params;
+        fn set(param: &impl InternalParamMut, n: f32) {
+            unsafe {
+                let _ = param._internal_set_normalized_value(n);
+            }
+        }
+        set(&p.diffusion, 0.6);
+        set(&p.density, 0.25);
+        set(&p.routes.density.lfo1_on, 1.0);
+        set(&p.routes.density.lfo1, 0.75);
+        let c = plugin.controls(None);
+        assert!((c.diffusion - 0.6).abs() < 1e-6, "{}", c.diffusion);
+        assert!((c.density - 0.25).abs() < 1e-6, "{}", c.density);
+        assert!(c.routing.present[target::DENSITY][source::LFO1]);
+        assert_eq!(c.routing.amounts[target::DENSITY][source::LFO1], 0.5);
+        assert!(!c.routing.present[target::DIFFUSION][source::LFO1]);
     }
 
     /// **The display's marks are the levels in force while the room runs, and none while it is

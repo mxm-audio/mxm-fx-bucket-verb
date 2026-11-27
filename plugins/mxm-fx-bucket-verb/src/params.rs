@@ -463,6 +463,12 @@ pub struct MxmFxBucketVerbParams {
     /// T60 at low and mid frequencies.
     #[id = "decay"]
     pub decay: FloatParam,
+    /// The share of each line's input through its four chip allpasses (the brief, §13).
+    #[id = "diffusion"]
+    pub diffusion: FloatParam,
+    /// The share of each line's feedback through its loop's chip allpass (the brief, §13).
+    #[id = "density"]
+    pub density: FloatParam,
 
     // The chip.
     /// Both lines' part.
@@ -637,6 +643,8 @@ impl MxmFxBucketVerbParams {
             ("couple", &self.couple),
             ("sign", &self.sign),
             ("decay", &self.decay),
+            ("diffusion", &self.diffusion),
+            ("density", &self.density),
             ("chip", &self.chip),
             ("filter", &self.filter),
             ("bias", &self.bias),
@@ -676,15 +684,25 @@ impl MxmFxBucketVerbParams {
         ]
     }
 
-    /// **The fifty parameters the movement added** (the brief, §12), by permanent id: what an older
-    /// preset or project does not name, and loads at its default, still
-    /// (`preset::add_movement_off`, `Instrument::default_missing_legacy_parameter`).
+    /// **The parameters the movement added** (the brief, §12), by permanent id: the LFOs', the tap
+    /// motion's and every route's, Diffusion's and Density's among them.
     pub fn is_movement(id: &str) -> bool {
         MOVEMENT_CONTROLS.contains(&id) || crate::routes::route_of(id).is_some()
     }
+
+    /// **Every parameter added after the room's thirty-two**: the movement (§12) and Diffusion and
+    /// Density (§13), by permanent id. What an older preset or project does not name, and loads at
+    /// its default, still and dry of the diffusers (`preset::add_later_off`,
+    /// `Instrument::default_missing_legacy_parameter`).
+    pub fn is_later(id: &str) -> bool {
+        Self::is_movement(id) || DIFFUSION_CONTROLS.contains(&id)
+    }
 }
 
-/// The movement's own controls, the LFOs' and the tap motion's: with the routes, the fifty §12 added.
+/// §13's two controls; their routes are the movement's.
+pub const DIFFUSION_CONTROLS: [&str; 2] = ["diffusion", "density"];
+
+/// The movement's own controls, the LFOs' and the tap motion's: with the routes, what §12 added.
 pub const MOVEMENT_CONTROLS: [&str; 10] = [
     "lfo1_rate",
     "lfo1_sync",
@@ -725,6 +743,8 @@ impl Default for MxmFxBucketVerbParams {
             decay: FloatParam::new("Decay", DEFAULT_DECAY_S, travel_of(target::DECAY))
                 .with_value_to_string(v2s_seconds())
                 .with_string_to_value(s2v_seconds()),
+            diffusion: percent("Diffusion", 0.0, travel_of(target::DIFFUSION)),
+            density: percent("Density", 0.0, travel_of(target::DENSITY)),
 
             chip: EnumParam::new("Chip", ChipChoice::S3328),
             filter: EnumParam::new("Filter", FilterChoice::Tracking),
@@ -781,31 +801,34 @@ impl Default for MxmFxBucketVerbParams {
 mod tests {
     use super::*;
 
-    /// **Thirty-two parameters in the room and fifty for its movement** (the brief, §2, §5 and
-    /// §12): the LFOs' six, the tap motion's four and forty routes, and every one of the fifty is
-    /// the movement's (`is_movement`), so an older file loads it at its default.
+    /// **Thirty-two parameters in the room, Diffusion and Density beside them, and fifty-eight for
+    /// its movement** (the brief, §2, §5, §12 and §13): the LFOs' six, the tap motion's four and
+    /// forty-eight routes. Every one of the sixty added after the room's thirty-two is later
+    /// (`is_later`), so an older file loads it at its default.
     #[test]
-    fn there_are_thirty_two_in_the_room_and_fifty_for_its_movement() {
+    fn there_are_thirty_two_in_the_room_and_sixty_added_after_them() {
         let params = MxmFxBucketVerbParams::default();
         let ids: Vec<String> = params.param_map().into_iter().map(|(id, ..)| id).collect();
         assert_eq!(
             ids.len(),
-            82,
+            92,
             "the inventory moved: {} parameters",
             ids.len()
         );
-        let movement: Vec<&String> = ids
+        let movement = ids
             .iter()
             .filter(|id| MxmFxBucketVerbParams::is_movement(id))
-            .collect();
-        assert_eq!(movement.len(), 50);
-        assert_eq!(ids.iter().filter(|id| id.starts_with("mod_")).count(), 40);
-        // The room's thirty-two come first, as P6 wrote them, and none is the movement's.
-        assert!(
-            ids[..32]
-                .iter()
-                .all(|id| !MxmFxBucketVerbParams::is_movement(id))
-        );
+            .count();
+        assert_eq!(movement, 58);
+        assert_eq!(ids.iter().filter(|id| id.starts_with("mod_")).count(), 48);
+        let later = ids
+            .iter()
+            .filter(|id| MxmFxBucketVerbParams::is_later(id))
+            .count();
+        assert_eq!(later, 60);
+        // Diffusion and Density sit beside Decay, on the Room card, and are §13's.
+        let decay = ids.iter().position(|id| id == "decay").unwrap();
+        assert_eq!(ids[decay + 1..decay + 3], ["diffusion", "density"]);
     }
 
     /// **Every parameter is listed once, in declaration order**, or it falls silently out of every
@@ -895,7 +918,7 @@ mod tests {
         assert_eq!(text(&p.tap_rate), "1.00 Hz");
     }
 
-    /// **The ten targets' ranges are the DSP's travels, to the bit**, and the travels' arithmetic
+    /// **The twelve targets' ranges are the DSP's travels, to the bit**, and the travels' arithmetic
     /// is nice-plug's: a stored normalised value means the same to the knob and to the room's
     /// routes. The gain skew and the decibels checked against nice-plug's own helpers.
     #[test]
@@ -903,7 +926,17 @@ mod tests {
         use mxm_fx_bucket_verb_dsp::routing::TARGETS;
         let p = MxmFxBucketVerbParams::default();
         let params: [&FloatParam; TARGETS] = [
-            &p.size, &p.ratio, &p.couple, &p.decay, &p.bias, &p.drive, &p.tone, &p.wobble, &p.rate,
+            &p.size,
+            &p.ratio,
+            &p.couple,
+            &p.decay,
+            &p.diffusion,
+            &p.density,
+            &p.bias,
+            &p.drive,
+            &p.tone,
+            &p.wobble,
+            &p.rate,
             &p.mix,
         ];
         for (t, param) in params.into_iter().enumerate() {

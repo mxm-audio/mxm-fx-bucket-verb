@@ -69,6 +69,12 @@ fn description(id: &str) -> &'static str {
         }
         "sign" => "Whether the room's echoes cancel where they meet, or pile up and ring.",
         "decay" => "How long the room rings before it dies away.",
+        "diffusion" => {
+            "Blurs each echo into a burst before it reaches the room, so the first reflections wash instead of slapping."
+        }
+        "density" => {
+            "Blurs the echoes inside the room, so the tail thickens sooner, more with every pass."
+        }
         "chip" => {
             "Which delay line both sides use: its length, hiss, brightness and grit together."
         }
@@ -432,7 +438,14 @@ fn routes_leaf(ui: &Ui, params: &MxmFxBucketVerbParams, target: usize) -> Node<L
 
 /// The targets each card ends with, in its knobs' order (the brief, §12).
 pub const CARD_TARGETS: [&[usize]; 4] = [
-    &[target::SIZE, target::RATIO, target::COUPLE, target::DECAY],
+    &[
+        target::SIZE,
+        target::RATIO,
+        target::COUPLE,
+        target::DECAY,
+        target::DIFFUSION,
+        target::DENSITY,
+    ],
     &[],
     &[target::BIAS, target::DRIVE, target::TONE],
     &[target::WOBBLE, target::RATE, target::MIX],
@@ -460,7 +473,7 @@ fn controls(ui: &Ui, index: usize, params: &MxmFxBucketVerbParams) -> Node<Leaf>
     let wide = mxm_ui::control::knob_column(PRIMARY);
     match index {
         // Room: the display over the four controls that make the room, Size with its tempo sync
-        // beside it, then Sign.
+        // beside it, Diffusion and Density under Decay (the brief, §13), then Sign.
         0 => tree::stack(vec![
             tree::leaf(
                 Leaf::Room,
@@ -481,6 +494,7 @@ fn controls(ui: &Ui, index: usize, params: &MxmFxBucketVerbParams) -> Node<Leaf>
                     knobs(ui, params, &["ratio", "couple", "decay"], PRIMARY),
                 ],
             ),
+            knobs(ui, params, &["diffusion", "density"], SECONDARY),
             switch(params, "sign", None),
         ]),
         // Lines: each line's row, A over B, then Spread, which stretches both, and the tap motion,
@@ -726,7 +740,7 @@ mod tests {
             );
         }
         assert_eq!(
-            bound.len() + 40,
+            bound.len() + 2 * mxm_fx_bucket_verb_dsp::routing::TARGETS * 2,
             params.param_map().len(),
             "a control is bound that is not a parameter"
         );

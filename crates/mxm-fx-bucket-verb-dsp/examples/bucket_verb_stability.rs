@@ -12,7 +12,13 @@
 //! alone and all three at once, fast (a 20 Hz square and sample and hold, the shapes that jump) and
 //! slow (0.02 Hz sine and smooth random, the bottom of the LFOs' range), on the same loudest room.
 //!
-//! `cargo run --release --example bucket_verb_stability -- <out.tsv>`
+//! **P9's cases** (`diffusion-*`, `density-*`, `shares-*`): the room with its diffusers in it, on
+//! every chip at the smallest, the bank's and a long Size, Diffusion and Density each alone at full
+//! and together at 25, 50, 75 and 100 %; both swept across their travel, crossing their bypass at
+//! zero while the room is excited and while it rings; and both LFO-routed, fast and slow, from zero
+//! and from half.
+//!
+//! `cargo run --release --example bucket_verb_stability -- <out.tsv> [p9]` (`p9`: P9's cases alone)
 
 #[path = "support/mod.rs"]
 mod support;
@@ -42,6 +48,8 @@ enum Auto {
     Couple,
     Decay,
     Drive,
+    /// Diffusion and Density together, nought to one and back.
+    Shares,
 }
 
 struct Case {
@@ -113,6 +121,77 @@ fn apply(auto: Auto, base: &Controls, i: usize) -> Controls {
             drive: lerp_log(1.0, DRIVE_MAX as f64, t) as f32,
             ..*base
         },
+        // Out of step, so one path crosses zero while the other is up.
+        Auto::Shares => Controls {
+            diffusion: t as f32,
+            density: tri(i + samples(2.0), 7.0) as f32,
+            ..*base
+        },
+    }
+}
+
+/// P9's cases: the diffusers in the room.
+fn p9_cases(base: Controls, push: &mut impl FnMut(String, Shape, Controls, Auto)) {
+    let s0 = Shape::default();
+    for chip in [Line::S1024, Line::S3328, Line::S4096] {
+        for size_s in [0.008, 0.050, 0.200] {
+            for (diffusion, density) in [(1.0, 0.0), (0.0, 1.0), (0.5, 0.5), (1.0, 1.0)] {
+                push(
+                    format!(
+                        "shares-{}-{:.0}ms-{:.0}-{:.0}",
+                        chip.stages(),
+                        size_s * 1e3,
+                        diffusion * 100.0,
+                        density * 100.0
+                    ),
+                    Shape { chip, ..s0 },
+                    Controls {
+                        size_s,
+                        diffusion,
+                        density,
+                        ..base
+                    },
+                    Auto::None,
+                );
+            }
+        }
+    }
+    for share in [0.25, 0.75] {
+        push(
+            format!("shares-3328-50ms-{0:.0}-{0:.0}", share * 100.0),
+            s0,
+            Controls {
+                diffusion: share,
+                density: share,
+                ..base
+            },
+            Auto::None,
+        );
+    }
+    for size_s in [0.008, 0.050] {
+        push(
+            format!("shares-auto-{:.0}ms", size_s * 1e3),
+            s0,
+            Controls { size_s, ..base },
+            Auto::Shares,
+        );
+    }
+    let both = [target::DIFFUSION, target::DENSITY];
+    for knob in [0.0f32, 0.5] {
+        for fast in [true, false] {
+            let speed = if fast { "fast" } else { "slow" };
+            let c = Controls {
+                diffusion: knob,
+                density: knob,
+                ..base
+            };
+            push(
+                format!("shares-lfo-{:.0}-{speed}", knob * 100.0),
+                s0,
+                lfos(c, &both, fast),
+                Auto::None,
+            );
+        }
     }
 }
 
@@ -246,6 +325,7 @@ fn cases() -> Vec<Case> {
     ] {
         push(format!("auto-{auto:?}").to_lowercase(), s0, base, auto);
     }
+    p9_cases(base, &mut push);
     // P7: the LFOs at their extremes on Decay, Size and Couple.
     let all = [target::DECAY, target::SIZE, target::COUPLE];
     for (tag, targets) in [
@@ -294,7 +374,8 @@ fn run(case: &Case, excitation: &str) -> Outcome {
         if i >= n_ex {
             t_max = t_max.max(decay_reach(&c));
             let rd = room.readings();
-            lap_max = lap_max.max(rd[0].loop_s.max(rd[1].loop_s));
+            let lap = |x: &mxm_fx_bucket_verb_dsp::LineReading| x.line_s + x.allpass_s;
+            lap_max = lap_max.max(lap(&rd[0]).max(lap(&rd[1])));
         }
     });
     // 50 ms windows every 10 ms, from the stop.
@@ -353,7 +434,11 @@ fn main() {
     let out = std::env::args()
         .nth(1)
         .expect("usage: bucket_verb_stability <out.tsv>");
-    let all = cases();
+    let p9 = std::env::args().nth(2).as_deref() == Some("p9");
+    let all: Vec<Case> = cases()
+        .into_iter()
+        .filter(|c| !p9 || c.id.starts_with("shares-"))
+        .collect();
     let mut rows = Vec::new();
     std::thread::scope(|scope| {
         let jobs: Vec<_> = all

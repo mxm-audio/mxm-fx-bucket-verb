@@ -85,6 +85,14 @@
       "v": 0.5154623,
       "text": "2.20 s"
     },
+    "density": {
+      "v": 0.45,
+      "text": "45 %"
+    },
+    "diffusion": {
+      "v": 0.7,
+      "text": "70 %"
+    },
     "drive": {
       "v": 0.76692224,
       "text": "+12.0 dB"
@@ -142,6 +150,22 @@
       "text": "Off"
     },
     "mod_decay_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_density_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_density_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_diffusion_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_diffusion_lfo2on": {
       "v": 0.0,
       "text": "Off"
     },

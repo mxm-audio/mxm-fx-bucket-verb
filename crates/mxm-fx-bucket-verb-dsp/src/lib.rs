@@ -22,13 +22,21 @@
 //!
 //! # Movement
 //!
-//! Two of the kit's standard LFOs (`mxm-lfo`) reach the ten continuous controls off the Lines card
+//! Two of the kit's standard LFOs (`mxm-lfo`) reach the twelve continuous controls off the Lines card
 //! through the collection's shared routing (`mxm-modulation`, [`routing`]), each along its knob's own
 //! travel ([`travel`]); and the tap motion moves each of the twelve taps' levels to the output on a
 //! random sequence of its own (the brief, §12). Neither changes the room's structure.
+//!
+//! # Diffusion
+//!
+//! Chip allpasses ([`allpass`]), Schroeder's form around the delay's shortest chip: four in series at
+//! each line's input (Diffusion) and one inside each line's loop (Density), each a share blended
+//! with the direct path, so each echo arrives as a burst rather than a click (the brief, §13). At
+//! zero neither is run, and the room is the one it was without them.
 
 #![forbid(unsafe_code)]
 
+pub mod allpass;
 #[cfg(any(test, feature = "conformance"))]
 pub mod conformance;
 pub mod matrix;

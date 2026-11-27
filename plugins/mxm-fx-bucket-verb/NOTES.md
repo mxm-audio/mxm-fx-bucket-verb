@@ -58,6 +58,12 @@ the shapes as their ids, because nice-plug reads a value only as its parameter's
 normalised defaults into the baseline, which that helper does not do. Without the baseline half a
 restored project reopens its preset as Modified (the test's falsification).
 
+**P8's bank and any project saved before P9 name none of §13's ten** (Diffusion, Density and their
+routes): the same path covers them, every parameter added after the room's thirty-two being one
+list (`MxmFxBucketVerbParams::is_later`), so a P8 preset loaded over an instance with both up and
+their routes on turns them off and reopens clean (`tests/p8-presets/`: a hall with a Size route, a
+pad and Air, as they shipped at `62d26b5`).
+
 **An absent route's dormant amount is not saved** (`omit_captured_parameter`): nothing hears it, and
 resolving the omission writes its default, so a saved preset's routes are only the ones it uses.
 
@@ -83,18 +89,31 @@ impulse response by Abel & Huang's normalized echo density (AES 2006): near 1 th
 noise, well under it separate echoes. A two-line room's echoes multiply only as its laps combine, so
 its density is set by how many laps fit in the time the ear judges it over. The DSP crate's
 `bucket_verb_density_sweep` mapped it (Couple 100 %, Decay 4 s, 2026-11-26), the tail's density at
-0.3–1 s with every tap open, Ratio φ and Spread 100 %:
+0.3–1 s with every tap open, Ratio φ and Spread 100 %, without the diffusers:
 
 - Size 10–15 ms 0.98, 20 ms 0.84, 25 ms 0.83, 30 ms 0.74, 40 ms 0.66, 50 ms 0.60, 70 ms 0.52,
   100 ms 0.44;
 - the last taps alone at 20 ms 0.52, so opening the taps nearly doubles it;
 - Spread 200 % and Ratio 0.78 lower it; φ and 1.27 are the best ratios.
 
-So the fifty's rooms, halls, chambers, plates and washes stay at Sizes of 10–35 ms with every tap open,
-and take their size from Decay, Tone and the movement; the 1024 chip's spaces go to 50–70 ms, its slow
-clock's grain filling their tails. Every reverb preset reaches 0.72 or more in its tail; the six echoes
-and rings stay sparse on purpose. Nineteen of the long decays built over the dry on a held note, and
-take their lines' Level down 1–4.5 dB so none clips at −2 dBFS (`tests/the_factory_bank.rs`).
+So without them the halls had to stay short, and the owner heard the whole bank slap (2026-11-26:
+"The are all suffering from the short delauy slap sound"): the first 50 ms of the 44 reverb presets
+read 0.13–0.42, twelve discrete copies a lap. **P10 put Diffusion and Density where they fit**
+(the owner, 2026-11-27: "Update the presets to use it where it fits. We still want to keep them bbd
+like"): rooms at Diffusion 50–75 % and Density 20–45 %, halls at 75–85 and 50–75 on Sizes of
+35–70 ms, plates at 80–95 % Diffusion, washes the most, the chips' own spaces the least (Radio room
+35 % and no Density); the echoes and rings none, but Echo hall's Density 60 %, since a loop allpass
+smears a synced echo past its division. Nothing that makes the chips' sound was touched. Measured on
+the same impulse responses (2026-11-27):
+
+- **The onset** (the first 50 ms): rooms 0.30–0.65, halls 0.48–0.73, plates 0.65–0.79, washes
+  0.60–0.71, the chips' own spaces 0.37–0.73; the echoes and rings 0.04–0.12, Echo hall 0.47.
+- **The tail**: every reverb preset 0.97–1.06, against P8's 0.72–0.98.
+- **Peaks** mostly 0–3 dB lower than P8's, none over −6 dBFS; Endless's lines went to −6 dB, its
+  held chord having come out 5 dB louder. None clips at −2 dBFS, none is inaudible
+  (`tests/the_factory_bank.rs`).
+- **The sheets**: below 45 Hz the held chord gained on Slow bloom (+22 dB) and Dark plate (+12 dB),
+  still 47 dB or more under the chord's 100 Hz–8 kHz; the Drive and Bias spaces' sub-bass was P8's.
 
 ## The host tests set Mix through a state
 
@@ -110,8 +129,9 @@ The kit, the nice-plug fork and MXM Player are locked on their mains of 2026-11-
 siblings' (mxm-kit `7b9130b`, MXM Player `ba78bb5`): the harness and `xtask fetch` at those
 revisions look for bundles in the checkout's `target/` rather than the build folder under
 `MXM_BUILD_ROOT`, so on Linux the host tests would skip; from the kit's `348416f` and the player's
-matching harness both use the build folder. The delay's device and the classic verb's analyser stay
-at the commits the DSP crate was measured on. P7 moved the kit to `06d90bb`, the first `main` with
+matching harness both use the build folder. The classic verb's analyser stays at the commit the DSP
+crate was measured on; the delay's device moved at P9 to its filters stepped by recurrence
+(`fea1886`), and the room was measured again on it. P7 moved the kit to `06d90bb`, the first `main` with
 `mxm-lfo`, and nothing else: re-resolving would have pointed `dlib` at the other `libloading` the
 lock already holds, so that one edge was kept as it was.
 

@@ -2,7 +2,7 @@
 
 The measurements and reasoning behind [AGENTS.md](AGENTS.md)'s contracts. P1 of ops'
 `plans/plan-mxm-fx-bucket-verb.md`, 2026-11-25, at 48 kHz, read from the three examples; P7's
-movement at the end.
+movement and P9's diffusion at the end.
 
 ## The decay law holds, and the chips darken each lap
 
@@ -58,8 +58,9 @@ every lap. The module that prompted this has none either (`research:effects/eric
 `bucket_verb_snap_calibration`: 31 settings × burst, ten seconds of noise and ten of a 40 Hz tone at
 Drive 8, each residual (noise off) against the floor of an idle render at the same settings and
 automation, 50 ms windowed RMS, 10 dB margin, through to the end. Every case reached its floor; the
-largest K was 1.62 (Size 200 ms), so K = 2.025 with the 1.25 headroom; unchanged when the taps' mix
-and the compander left. P3 pins it, and P7's movement left it where it was (below).
+largest K was 1.62 (Size 200 ms), unchanged when the taps' mix and the compander left, and P7's
+movement left it where it was (below). **P9's diffusers raised it**: the largest K is 1.64, Density
+100 % at Size 200 ms, so K = 2.05 with the 1.25 headroom (below).
 
 ## What the sheets show that P1's numbers do not
 
@@ -86,6 +87,14 @@ routes pushing it into its floor, so the clocks stay at the cap) and the tap mot
 20 Hz: means of 4.1 % (1024), 6.1 % (3328) and 6.2 % (4096), the worst single block 12.3 %, beside
 the still room's 5.3, 7.7 and 7.6 % in the same run. The routes and the twelve tap LFOs cost nothing
 the measurement can see at the cap; why the moving room came out below the still one was not chased.
+
+**With the diffusers, on the faster chip** (P9, 2026-11-27, after the delay's filters were stepped by
+recurrence, its `NOTES.md`): the costliest room, the smallest Size with Wobble moving and Diffusion
+and Density at full, is 9.0 % at 96 kHz and 5.3 % at 48 kHz, where on the exact stepping it was 23.7
+and 14.3 %; with both at zero 2.8 % at 96 kHz (7.7 % before). At an ordinary setting (Init's 50 ms,
+dense taps, Decay 3 s) the room is 0.75 % of a core at 48 kHz with both off and 4.6 % with both at
+full; a 150 ms hall 0.56 and 3.9 %. Nearly all of the diffused cost is the ten chip allpasses, about
+0.35 % each at 48 kHz.
 
 ## Where a route enters the room
 
@@ -137,8 +146,8 @@ is the Decay in force, P3's.
 - **The snap** (`bucket_verb_snap_calibration`, `lfo-*`): 20 Hz square and sample and hold LFOs on
   Size and Decay at +100 %, each and both, the tap motion at full, at Init's taps and the ladder's:
   every case reached its floor, at K 0.04–0.13 of the 20 s the routes reach, and at most 1.32 of the
-  knob's 2 s; the largest K is still Size 200 ms's 1.62, so **`SNAP_K` stays 2.025**. Every P3 row
-  of the table is unchanged.
+  knob's 2 s; the largest K was still Size 200 ms's 1.62, so P7 left `SNAP_K` where it was. Every
+  P3 row of the table is unchanged.
 - **Falsified before trusted**: the loop test fails with the gain scaled by Motion, the taps test
   with every tap set off at phase nought, the amount-zero test as above.
 
@@ -159,3 +168,76 @@ Below 60 Hz the 20 ms step is as clean as the still room at 1 Hz; between 60 and
 level keeps sidebands within its ramp's bandwidth of the chord's lowest partial (165 Hz), the price
 of a step that is still a step. The high bands never moved, and the chips' noise is not what the
 motion lets through: the probe's noiseless twin measures the same.
+
+## The chip allpasses' gains are measured
+
+A chip is not an ideal delay: its filters roll off above a third of its clock, its curve's slope
+passes one, it adds its floor and resamples at its clock. `bucket_verb_allpass_gate` (P9a,
+2026-11-26) drove one chip allpass at every gain the room uses and a margin past them, on every
+delay it uses (Dattorro's four, the loop's from the shortest the host allows to 75 ms), at Bias's
+ends and centre, both Filters, Drive 0 and +18 dB, noiseless and with its noise, by an impulse, a
+loud chord and noise, still and with the gain swept, through blends of 25–100 %: Dattorro's input
+gains and his decay diffusion, `INPUT_GAINS` and `LOOP_GAIN`, never gained, with a margin to ±0.85. Held at the lines' 3.5 × the host's rate, the
+tracking filters passed what folds back at the host's rate, +0.4 dB on a click at 3 ms: harmless at
+the input, a ring inside a loop at its ceiling, hence the loop's lower clock below.
+
+**Four input allpasses a cascade, not two**: Dattorro's short pair or his long pair alone
+(`bucket_verb_diffusion_sweep cascades`, `CASCADE=` in `bucket_verb_cpu_spike`) dropped the reverb
+presets' first 50 ms to 0.40–0.62 in echo density and still cost 16.6–19.5 % at 96 kHz on the exact
+stepping, so the four stayed.
+
+## The loop allpass's place, delay and clock
+
+- **After the matrix, before the line it feeds**, so each line's allpass diffuses what both lines
+  send it, and **a fixed fraction of its own line's loop**, so Size and Wobble move it with the line.
+  `bucket_verb_diffusion_sweep fractions` tried four pairs at Density 100 % across Sizes 50–200 ms and
+  the bank's Ratios (φ, 1, 1.27, 1.41, 1.5): none thickened the tail more than 0.01 beyond
+  `LOOP_FRACTIONS`, the pair whose delays stand at √2 to each other at φ and never echo together.
+- **Its clock is held under `LOOP_CLOCK_MULTIPLE`**: at Density 100 %, Decay 20 s, on every chip at
+  Sizes 8–30 ms, Drive 0 and +18 dB, at 44.1 and 48 kHz, held at 3.5 × the host's rate two cases in
+  three rang on, at 3.25 none did, and 3.0 keeps a margin. A loop allpass's shortest delay is then
+  about 3.6 ms at 48 kHz.
+
+## The decay law with Density in the loop
+
+An allpass delays each frequency by its own amount, and its blend with the direct path loses some of
+the loop, so no one delay keeps every mode's T60 (the plan's P9c). `bucket_verb_density_decay fit`
+measured the 500 Hz T30 over Size 25–250 ms, Ratio 1, φ and 3, Couple 0, ½ and 1, Decay 2 and 6 s,
+each case against its twin at Density 0, and `tools/fit_density_decay.py` took the delay each
+Density's gain should be set from, as a multiple `a` of the loop allpass's: `DENSITY_LAW`, the median
+per Density (cases the ceiling held left out). Below the top `a` is under zero, the blend's loss
+outweighing the allpass's delay; with it, nine cases in ten land within 6 % of their twin.
+
+**Density's top is 90 % of the feedback** (`DENSITY_TOP`; the owner, 2026-11-26: "Top at 90 %").
+With all of it through the allpass no direct path is left to damp the frequencies it delays most:
+in rooms under about 50 ms one bass octave rang up to 1.5 × Decay. At 0.9 every octave in the line's
+band stays within 1.1 × Decay, which `the_decay_law_holds_per_band` holds at Density 50 and 100 %. The
+cost is a little density with Diffusion down: the tail's 0.92 instead of 0.98.
+
+## What the diffusers do to the echo density
+
+`bucket_verb_diffusion_sweep` (noiseless, dense taps, Ratio φ, Couple 100 %, Decay 2.5 s) through
+`tools/echo_density.py`, the first 50 ms, 50–300 ms and the tail (0.3–1 s):
+
+- at Size 50 ms: none 0.11, 0.30, 0.60; Density 90 % 0.14, 0.66, 0.92; Diffusion 100 % 0.73, 0.99, 0.98;
+- at 200 ms: none 0.11, 0.27, 0.30; Density 90 % 0.11, 0.38, 0.68; Diffusion 100 % 0.79, 0.92, 0.96;
+  both 0.79, 0.93, 1.01.
+
+So Diffusion takes the slap off the onset and Density fills the tail, and with both a long room is
+as diffuse as a short one: the halls went back to long Sizes at P10.
+
+## Stability and the snap with the diffusers in
+
+- **Stability** (`bucket_verb_stability`, `shares-*`, P9): the three chips at Sizes 8, 50 and 200 ms,
+  each at Diffusion and Density 100/0, 0/100, 50/50 and 100/100, 25/25 and 75/75 on the 3328 at
+  50 ms, both shares automated across their bypass while the room is excited, and both LFO-routed
+  (20 Hz square and sample and hold, 0.02 Hz sine), on the loudest room (Decay 20 s): 88 of 88 pass,
+  on the exact stepping and again on the delay's recurrence (2026-11-27).
+- **The snap** (`bucket_verb_snap_calibration`, `shares-*`): every case reached its floor; the
+  largest K, 1.64, is Density 100 % at Size 200 ms, so `SNAP_K` went from P3's 2.025 to 2.05.
+  Calibrated on the exact stepping; the recurrence stays within 120 dB of it, and the park tests
+  (`the_residual_is_under_the_floor_at_the_park`) pass on it.
+- **At zero, the room without them**: `bucket_verb_density_sweep`, `bucket_verb_spike` and
+  `bucket_verb_motion_probe` rendered at P8's commit and with P9, 215 files compared byte for byte:
+  none differs but the spike's snapped tails, from `SNAP_K`'s change, and with P3's K those are
+  identical too (2026-11-26).

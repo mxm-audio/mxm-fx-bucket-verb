@@ -4,21 +4,21 @@ Parent: [`../AGENTS.md`](../AGENTS.md)
 
 # Purpose
 
-The CLAP and VST3 plugin: the brief's thirty-two parameters and §12's fifty for the movement, the
-two layouts, the room's activity reported to the host, presets, the control map, the telemetry and
+The CLAP and VST3 plugin: the brief's thirty-two parameters, §12's fifty for the movement and §13's
+ten for Diffusion and Density, the two layouts, the room's activity reported to the host, presets, the control map, the telemetry and
 the editor. The room and every measured constant are
 [`crates/mxm-fx-bucket-verb-dsp`](../../crates/mxm-fx-bucket-verb-dsp/AGENTS.md); the parameters,
 Init, presets, display and control map are
 [`docs/briefs/mxm-fx-bucket-verb.md`](../../docs/briefs/mxm-fx-bucket-verb.md), the gating document.
 P4 of ops' `plans/plan-mxm-fx-bucket-verb.md` built the shell, P5 the editor, P6 the factory
-presets and P7 the movement. The reasoning behind each contract is in [NOTES.md](NOTES.md).
+presets, P7 the movement, P8 the fifty, P9 the diffusion and P10 the fifty again with it. The reasoning behind each contract is in [NOTES.md](NOTES.md).
 
 # Ownership
 
 Owns `src/` (`lib.rs`, `params.rs`, `routes.rs`, `preset.rs`, `telemetry.rs`, `editor.rs` and `editor/`:
 `sections.rs` the cards, `display.rs` the room, `binding.rs`), `tests/`
-(`dragging_every_control.rs`, `keyboard_stress.rs`, `the_factory_bank.rs`, and `p6-presets/`: four of
-P6's presets as they shipped, for the compatibility test), `host-tests/`, `control-map.json`, `Cargo.toml`
+(`dragging_every_control.rs`, `keyboard_stress.rs`, `the_factory_bank.rs`, and `p6-presets/` and
+`p8-presets/`: some of P6's and P8's presets as they shipped, for the compatibility test), `host-tests/`, `control-map.json`, `Cargo.toml`
 `README.md`, `presets/` (generated) and `examples/` (`build_presets.rs`, the bank's source;
 `bucket_verb_preset_renders.rs`).
 
@@ -29,17 +29,17 @@ P6's presets as they shipped, for the compatibility test), `host-tests/`, `contr
 - `CLAP_ID` is `dk.mxm.mxm-fx-bucket-verb` (the owner's R1), assembled from `plugin_name!`,
   **never** from `CARGO_PKG_NAME`. `VST3_CLASS_ID` is its hash written out
   (`identity::the_vst3_class_id_is_the_clap_ids_hash`).
-- **Every `#[id]` is the brief's §5 and §12, permanent** (§5's from the first commit, §12's
-  approved by the owner on 2026-11-25). Chip's positions are **stage counts** (1024/3328/4096),
+- **Every `#[id]` is the brief's §5, §12 and §13, permanent** (§5's from the first commit, §12's
+  approved by the owner on 2026-11-25, §13's on 2026-11-26). Chip's positions are **stage counts** (1024/3328/4096),
   never a maker's part number; the 8192 pair is not offered.
 
 ## Parameters
 
-- **The brief's thirty-two (§5) and fifty for the movement (§12)**, the room's first
-  (`there_are_thirty_two_in_the_room_and_fifty_for_its_movement`), listed once in declaration order
+- **The brief's thirty-two (§5), then the sixty added after them** (§12's fifty, §13's Diffusion,
+  Density and their eight route parameters; `there_are_thirty_two_in_the_room_and_sixty_added_after_them`), listed once in declaration order
   by `MxmFxBucketVerbParams::all_parameters`, the one list presets walk: `controls()`, which the
   editor binds, then the routes (`every_parameter_is_listed_once_in_declaration_order`).
-- **The ten targets' ranges are the DSP's travels** (`mxm_fx_bucket_verb_dsp::travel`), built by
+- **The twelve targets' ranges are the DSP's travels** (`mxm_fx_bucket_verb_dsp::travel`), built by
   `params::range`: declared once, so a route and the knob it moves cannot disagree
   (`the_travels_are_the_parameters_ranges`, to the bit, against nice-plug's own helpers too).
 - **Init is the brief's Init, Mix 35 %** (`params::DEFAULT_MIX`): `init_is_the_brief`, and
@@ -69,19 +69,20 @@ P6's presets as they shipped, for the compatibility test), `host-tests/`, `contr
   percent of its target's whole travel; Init has no route present.
 - **Two LFOs** (`LfoParams`, `lfo1_*` and `lfo2_*`): Rate, sync and Shape, the shape the kit's
   `LfoShapeChoice`. **The tap motion**: `tap_motion`, `tap_rate`, `tap_sync`, `tap_smooth`.
-- **Older presets and projects load with the movement off** (`preset.rs`): every one of the fifty
-  opts into `default_missing_legacy_parameter`; an absent route's dormant amount into
-  `omit_captured_parameter`; `Plugin::filter_state` calls `preset::add_movement_off`, the switches
+- **Older presets and projects load with what they lack off** (`preset.rs`): every parameter added
+  after the room (`MxmFxBucketVerbParams::is_later`: the movement, Diffusion and Density) opts into
+  `default_missing_legacy_parameter`; an absent route's dormant amount into
+  `omit_captured_parameter`; `Plugin::filter_state` calls `preset::add_later_off`, the switches
   and presences through `mxm_preset::add_switches_off`, the floats and the shapes as their own types
   and their normalised defaults into a loaded preset's baseline
-  (`a_p6_preset_turns_the_movement_off_and_stays_clean`,
+  (`an_older_preset_turns_what_it_lacks_off_and_stays_clean`, on P6's and P8's,
   `an_older_state_restores_the_movement_off_and_stays_clean`; [NOTES.md](NOTES.md#older-presets-and-projects)).
 
 ## The room's targets and its activity
 
 - **Each block**: the syncs resolved, `Room::set_shape` (Chip, Filter) and `Room::set_controls`
   with plain targets, the LFOs, the routing and the tap motion among them
-  (`the_movement_reaches_the_room`), then `Room::process` a sample at a time. Allocation is `Room::new`, in
+  (`the_movement_reaches_the_room`, `diffusion_and_density_reach_the_room`), then `Room::process` a sample at a time. Allocation is `Room::new`, in
   `activate`; `reset` re-resolves the syncs and empties the room.
 - **`Normal` while `Room::is_quiet()`** (Off at Mix zero, or Idle once parked), **`Tail(
   Room::tail_samples())` otherwise**, recomputed every block and counted from now
@@ -109,9 +110,12 @@ written at activation (`Telemetry::sample_rate`), for the room display ([NOTES.m
 - Through `mxm-preset` (`impl mxm_preset::Instrument`), with `CLAP_PRESETS` and `preset_loader`.
 - **The brief's fifty, diffuse first**, after Init (`the_factory_bank_is_init_and_the_briefs_fifty`):
   rooms, halls, chambers, plates, washes and the chips' own spaces, then six echoes and rings.
-- **Diffuse is measured**: every reverb preset's wet impulse response reaches an echo density of at
-  least 0.7 in its tail (`tools/echo_density.py` on `bucket_verb_preset_renders`' `ir.wav`), which in
-  this two-line room means Size under about 35 ms with every tap open, the 1024 chip excepted
+- **Diffusion and Density where they fit, and still the chips' sound** (the owner, 2026-11-27: "We
+  still want to keep them bbd like"): the most on halls, plates and washes, the least on the chips'
+  own spaces, none on the echoes and rings but Echo hall's Density; enough to take the slap off the
+  onset, never Bias, Drive, Tone, Wobble, Chip or Filter changed for it.
+- **Diffuse is measured**: `tools/echo_density.py` on `bucket_verb_preset_renders`' `ir.wav`, the
+  first 50 ms and the tail, every reverb preset fused in its tail and none a slap in its onset
   ([NOTES.md](NOTES.md#diffuse-is-a-number-before-it-is-an-ear)).
 - **`examples/build_presets.rs` is the bank**: a table in the panel's words, each value through its
   parameter's own parser; `presets/*.json` and `order.txt` are its output, and a hand edit there is
@@ -131,6 +135,7 @@ owner, 2026-11-25): the reverb is private and experimental.
   one bar-less page while they fit, and at the opening size they do
   (`the_opening_size_is_one_page_of_four_cards_in_a_row`). The collection accent, no view bar, no
   developer channel.
+- **Diffusion and Density on Room** (§13), a row under Ratio, Couple and Decay, above Sign.
 - **The movement on the cards** (§12): LFO 1 and LFO 2 on Movement, each a row (its name, Rate, the
   quarter note, its shapes drawn); the tap motion on Lines after Spread; **each target's routes under
   its card's controls**, the shared `mxm_modulation_params::ui::stack`, in its knobs' order

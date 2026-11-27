@@ -136,7 +136,7 @@ pub fn of(target: usize) -> Travel {
         target::BIAS | target::TONE => Travel::linear(-1.0, 1.0),
         target::DRIVE => Travel::gain(DRIVE_DB),
         target::RATE => Travel::log(RATE_HZ.0, RATE_HZ.1),
-        // Couple, Wobble and Mix: nought to one.
+        // Couple, Diffusion, Density, Wobble and Mix: nought to one.
         _ => Travel::linear(0.0, 1.0),
     }
 }

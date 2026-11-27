@@ -85,6 +85,14 @@
       "v": 0.7910363,
       "text": "9.00 s"
     },
+    "density": {
+      "v": 0.8,
+      "text": "80 %"
+    },
+    "diffusion": {
+      "v": 0.95,
+      "text": "95 %"
+    },
     "drive": {
       "v": 0.4256912,
       "text": "0.0 dB"
@@ -142,6 +150,22 @@
       "text": "Off"
     },
     "mod_decay_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_density_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_density_lfo2on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_diffusion_lfo1on": {
+      "v": 0.0,
+      "text": "Off"
+    },
+    "mod_diffusion_lfo2on": {
       "v": 0.0,
       "text": "Off"
     },
@@ -222,8 +246,8 @@
       "text": "Minus"
     },
     "size": {
-      "v": 0.45600656,
-      "text": "28 ms"
+      "v": 0.547952,
+      "text": "45 ms"
     },
     "size_sync": {
       "v": 0.0,

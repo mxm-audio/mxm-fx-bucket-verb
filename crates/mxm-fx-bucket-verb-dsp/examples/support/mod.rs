@@ -247,12 +247,16 @@ pub fn write_wav(path: &Path, channels: &[&[f32]]) {
     fs::write(path, h).unwrap();
 }
 
-/// A fresh room; `silent`: the chips' noise off (the delay's `test-hooks`).
+/// A fresh room; `silent`: the chips' noise off, the lines' and the diffusers' (the delay's
+/// `test-hooks`).
 pub fn room(shape: Shape, c: &Controls, silent: bool) -> Room {
     let mut r = Room::new(FS as f32, shape, c);
     if silent {
         for l in r.lines_mut() {
             l.silence_noise();
+        }
+        for ap in r.diffusers_mut() {
+            ap.chip_mut().silence_noise();
         }
     }
     r

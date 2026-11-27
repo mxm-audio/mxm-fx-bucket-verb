@@ -36,6 +36,9 @@ fn room(c: &Controls) -> Room {
     for line in room.lines_mut() {
         line.silence_noise();
     }
+    for ap in room.diffusers_mut() {
+        ap.chip_mut().silence_noise();
+    }
     room
 }
 

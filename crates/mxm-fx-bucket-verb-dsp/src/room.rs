@@ -23,6 +23,15 @@
 //!
 //! With no route present and Motion at zero the room runs exactly the arithmetic it ran before
 //! either existed, to the bit.
+//!
+//! # Diffusion (the brief, §13)
+//!
+//! **Diffusion** is the share of each line's input, after Tone and Drive, that passes four chip
+//! allpasses in series, a cascade a line, never a summed one; **Density** the share of each line's
+//! feedback, after the matrix, that passes one chip allpass clocked from its own line. The rest of
+//! each goes directly. **At zero a path's chips are not run**, so the room is the one it was without
+//! them, to the bit; a path landing on zero empties its chips, and raised again it starts from
+//! silence.
 
 use mxm_bucket_delay_dsp::bbd::{
     BIAS_OFFSET, BIAS_THD_MULTIPLIER, FilterMode, STAGES_PER_CLOCK_PERIOD, TAPS, nonlinearity,
@@ -33,6 +42,7 @@ use mxm_dsp::guard::{finite_or, flush};
 use mxm_lfo::{Lfo, LfoShape};
 use std::f64::consts::{FRAC_PI_4, TAU};
 
+use crate::allpass::{ChipAllpass, DIFFUSER_CHIP, diffuser_clock_hz, diffuser_clock_under};
 use crate::matrix::{Sign, matrix};
 use crate::routing::{Graph, Routing, SOURCES, TARGETS, target};
 use crate::tilt::Tilt;
@@ -80,9 +90,9 @@ pub const HOST_CLOCK_MULTIPLE: f64 = 3.5;
 /// (`T_max` the largest Decay the quiet has seen, `lap_max` the longest lap), the wet fades out and
 /// the lines stop. **Measured** by `examples/bucket_verb_snap_calibration.rs`, its harness: the
 /// smallest multiple of `T_max` from which every case's residual (noise off) stays 10 dB under the
-/// floor at its own settings, 1.62, times 1.25 for headroom (NOTES.md). Rerun it after any change to
-/// the loop, and move this with it.
-pub const SNAP_K: f64 = 2.025;
+/// floor at its own settings, 1.64 (P9: Density 100 % at Size 200 ms; P3's cases 1.62), times 1.25
+/// for headroom (NOTES.md). Rerun it after any change to the loop, and move this with it.
+pub const SNAP_K: f64 = 2.05;
 
 /// The mix under which a room headed for zero is Off: from there the output is the dry to the bit.
 const OFF_MIX: f64 = 1e-4;
@@ -97,6 +107,91 @@ pub const TAP_RAMP_S: f64 = SMOOTH_S;
 /// Motion back at zero is the still room to the bit again rather than an ever-smaller motion.
 /// **Chosen**, far under anything a fader's level could make heard.
 const MOTION_FLOOR: f64 = 1e-6;
+
+/// **Dattorro's input diffusers**, the four allpasses of each line's input cascade in series
+/// (*Effect Design, Part 1*, JAES 45(9), 1997, Table 1: 142, 107, 379 and 277 samples at
+/// 29.761 kHz), seconds.
+pub const INPUT_DELAYS_S: [f64; 4] = [
+    142.0 / 29_761.0,
+    107.0 / 29_761.0,
+    379.0 / 29_761.0,
+    277.0 / 29_761.0,
+];
+
+/// Their gains, his input diffusion 1 and 2. **Measured stable** on the chip by
+/// `examples/bucket_verb_allpass_gate.rs` (P9a), with a margin to ±0.85.
+pub const INPUT_GAINS: [f32; 4] = [0.75, 0.75, 0.625, 0.625];
+
+/// **The loop allpass's gain**: Dattorro's decay diffusion 1, 0.70, its sign turned as his tank
+/// turns it. Turned, the allpass sits near +1 at most frequencies, so its blend with the direct path
+/// loses least: the blend's mean power is `(1 − d)² + d² + 2·0.7·d(1 − d)`, 0.85 at half, where the
+/// unturned form's is 0.15. Measured stable by P9a's gate.
+pub const LOOP_GAIN: f32 = -0.7;
+
+/// **Each line's loop allpass delay, a fraction of its own line's loop**, A then B. B's loop is A's
+/// over Ratio, so at the bank's Ratio φ the two delays stand at √2 to each other and never echo
+/// together. **Measured** by `examples/bucket_verb_diffusion_sweep.rs` (`fractions`): at Density
+/// 100 % across Sizes 50–200 ms and the bank's five Ratios, no pair tried thickened the tail more
+/// than 0.01 beyond it (NOTES.md).
+pub const LOOP_FRACTIONS: [f64; 2] = [0.100, 0.1144];
+
+/// **The fastest a loop allpass is clocked, as a multiple of the host's rate**: lower than the
+/// lines' [`HOST_CLOCK_MULTIPLE`]. Held at that, its chip's tracking filters pass what folds back
+/// at the host's rate, a little gain (P9a measured +0.4 dB on a click at 3 ms), harmless at the
+/// input and a ring inside a loop at its ceiling. **Measured** at Density 100 %, Decay 20 s, on every
+/// chip at Sizes 8–30 ms, Drive 0 and +18 dB, at 44.1 and 48 kHz: held at 3.5 × the host's rate
+/// two cases in three rang on; at 3.25 none did; 3.0 keeps a margin (NOTES.md). It makes a loop
+/// allpass's shortest delay about 3.6 ms at 48 kHz.
+pub const LOOP_CLOCK_MULTIPLE: f64 = 3.0;
+
+/// **P9c's decay law, fitted** (`examples/bucket_verb_density_decay.rs fit`,
+/// `tools/fit_density_decay.py`): at Density `d` each line's gain is set from its loop delay plus
+/// `a(d)` times its loop allpass's delay, `a` read here between these points. An allpass delays each
+/// frequency by its own amount and its blend with the direct path loses some of the loop, so no one
+/// delay is right: below 100 % the blend's loss outweighs the allpass's delay (`a` under zero, the
+/// gain raised). Each point is the median over Size 25–250 ms, Ratio 1, φ and 3, Couple 0, ½ and 1,
+/// Decay 2 and 6 s (where the ceiling does not hold the gain), of the `a` that puts the 500 Hz T30 on
+/// its Density-0 twin's; with it, nine cases in ten land within 6 % of the twin (NOTES.md). The share
+/// goes no higher than [`DENSITY_TOP`]. **Exactly zero at zero**, so Density 0 is the room without
+/// it.
+const DENSITY_LAW: [(f64, f64); 6] = [
+    (0.0, 0.0),
+    (0.1, -0.428),
+    (0.25, -0.523),
+    (0.5, -0.534),
+    (0.75, -0.400),
+    (0.9, -0.165),
+];
+
+/// **The share of the feedback Density's top sends through the loop allpass** (the owner,
+/// 2026-11-26: "Top at 90 %"). With all of it through, no direct path is left to damp the
+/// frequencies the allpass delays most, and in rooms under about 50 ms one bass octave rang up to
+/// 1.5 × Decay; at 0.9 every octave in the line's band stays within 1.1 × Decay
+/// (`bucket_verb_density_decay`, NOTES.md). The knob reads 0–100 %; the room takes this much of it.
+pub const DENSITY_TOP: f64 = 0.9;
+
+/// [`DENSITY_LAW`]'s `a` at Density `d`, linear between its points.
+fn density_delay(d: f64) -> f64 {
+    let d = d.clamp(0.0, 1.0);
+    DENSITY_LAW
+        .windows(2)
+        .find(|w| d <= w[1].0)
+        .map_or(DENSITY_LAW[DENSITY_LAW.len() - 1].1, |w| {
+            let ((d0, a0), (d1, a1)) = (w[0], w[1]);
+            a0 + (a1 - a0) * (d - d0) / (d1 - d0)
+        })
+}
+
+/// Where a Diffusion or Density smoother headed for zero lands on it, so the path stops and its
+/// chips empty: **chosen**, a share whose difference from none is −120 dB of the allpass path.
+const SHARE_FLOOR: f64 = 1e-6;
+
+/// The diffusers' chips' seeds: each its own floor.
+const INPUT_SEEDS: [[u32; 4]; 2] = [
+    [0x0d1f_0a01, 0x0d1f_0a02, 0x0d1f_0a03, 0x0d1f_0a04],
+    [0x0d1f_0b01, 0x0d1f_0b02, 0x0d1f_0b03, 0x0d1f_0b04],
+];
+const LOOP_SEEDS: [u32; 2] = [0x0de5_0a01, 0x0de5_0b01];
 
 /// The two LFOs' seeds, for their random shapes.
 const LFO_SEEDS: [u32; SOURCES] = [0x4c46_4f31, 0x4c46_4f32];
@@ -193,6 +288,10 @@ pub struct Controls {
     pub drive: f32,
     /// 0 the dry alone, 1 the wet alone.
     pub mix: f32,
+    /// 0..1: the share of each line's input through its four input allpasses (the brief, §13).
+    pub diffusion: f32,
+    /// 0..1: the share of each line's feedback through its loop allpass (the brief, §13).
+    pub density: f32,
     /// 0..1 of `WOBBLE_MAX_CENTS`.
     pub wobble: f32,
     pub wobble_rate_hz: f32,
@@ -255,6 +354,8 @@ impl Default for Controls {
             tone: 0.0,
             drive: 1.0,
             mix: 0.5,
+            diffusion: 0.0,
+            density: 0.0,
             wobble: 0.0,
             wobble_rate_hz: 0.5,
             taps: [last, last],
@@ -297,16 +398,16 @@ impl Smooth {
     }
 }
 
-/// A one-pole high-pass: the AC coupling.
+/// A one-pole high-pass: the AC coupling, the lines' and the diffusers' (`crate::allpass`).
 #[derive(Debug, Clone, Copy)]
-struct Coupling {
+pub(crate) struct Coupling {
     a: f32,
     x1: f32,
     y1: f32,
 }
 
 impl Coupling {
-    fn new(sample_rate: f32) -> Self {
+    pub(crate) fn new(sample_rate: f32) -> Self {
         let rc = 1.0 / (TAU * COUPLING_HZ);
         let dt = 1.0 / sample_rate as f64;
         Self {
@@ -316,13 +417,13 @@ impl Coupling {
         }
     }
     #[inline]
-    fn process(&mut self, x: f32) -> f32 {
+    pub(crate) fn process(&mut self, x: f32) -> f32 {
         let y = flush(self.a * (self.y1 + x - self.x1));
         self.x1 = x;
         self.y1 = y;
         y
     }
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.x1 = 0.0;
         self.y1 = 0.0;
     }
@@ -392,9 +493,16 @@ fn base_clock_range(ratio: f64, sample_rate: f64) -> (f64, f64) {
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct LineReading {
     pub clock_hz: f64,
-    /// The loop delay the decay gain is set from, seconds.
+    /// The loop delay the decay gain is set from, seconds: the line's own and, with Density up, the
+    /// fitted share of its loop allpass's (P9c).
     pub loop_s: f64,
+    /// The line's own loop delay, its last tap's, seconds.
+    pub line_s: f64,
+    /// Its loop allpass's delay, seconds; zero while Density is.
+    pub allpass_s: f64,
     pub gain: f32,
+    /// Whether the gain is held under the chip's steepest slope rather than set by the decay law.
+    pub held: bool,
 }
 
 pub struct Room {
@@ -443,6 +551,22 @@ pub struct Room {
     motion: Smooth,
     /// Each tap's level in force as of the last control period: its smoothed fader, moved.
     levels: [[f32; TAPS]; 2],
+    /// Each line's input cascade, its four chip allpasses in series, and their clocks.
+    diffusers: [[ChipAllpass; 4]; 2],
+    diffuser_clocks: [Clock; 4],
+    /// Each line's loop allpass.
+    loop_allpasses: [ChipAllpass; 2],
+    diffusion: Smooth,
+    density: Smooth,
+    /// Each loop allpass's delay over its line's loop: [`LOOP_FRACTIONS`], or a harness's.
+    loop_fractions: [f64; 2],
+    /// Its clock's ceiling: [`LOOP_CLOCK_MULTIPLE`], or a harness's.
+    loop_clock_multiple: f64,
+    /// Which of the input cascade's four allpasses run: all, or a harness's choice.
+    input_cascade: [bool; 4],
+    /// Whether each path's chips have run since they were last emptied.
+    diffusing: bool,
+    densifying: bool,
 }
 
 /// What `Room::control` sets for the samples until it runs again.
@@ -461,6 +585,13 @@ struct Ctl {
     mix_moved: bool,
     /// The longest Decay the routes can reach from here: what the tail and the snap wait for.
     decay_reach_s: f64,
+    /// Diffusion's and Density's shares in force: exactly zero where their paths do not run.
+    diffusion: f32,
+    density: f32,
+    /// Each line's loop allpass's clock.
+    loop_clocks: [f64; 2],
+    /// The longer line's whole lap, its loop allpass's delay in it: what the snap waits a lap of.
+    lap_s: f64,
 }
 
 const SEEDS: [u32; 2] = [0x1234_5678, 0x9abc_def1];
@@ -559,7 +690,62 @@ impl Room {
                 control_rate,
             ),
             levels: c.taps.map(|line| line.map(|t| t.clamp(0.0, 1.0))),
+            diffusers: std::array::from_fn(|i| {
+                std::array::from_fn(|k| {
+                    ChipAllpass::new(INPUT_SEEDS[i][k], shape.filter, sample_rate)
+                })
+            }),
+            diffuser_clocks: INPUT_DELAYS_S
+                .map(|d| Clock::from_hz(diffuser_clock_hz(d, sample_rate))),
+            loop_allpasses: std::array::from_fn(|i| {
+                ChipAllpass::new(LOOP_SEEDS[i], shape.filter, sample_rate)
+            }),
+            diffusion: Smooth::new(c.diffusion.clamp(0.0, 1.0) as f64, SMOOTH_S, control_rate),
+            density: Smooth::new(c.density.clamp(0.0, 1.0) as f64, SMOOTH_S, control_rate),
+            loop_fractions: LOOP_FRACTIONS,
+            loop_clock_multiple: LOOP_CLOCK_MULTIPLE,
+            input_cascade: [true; 4],
+            diffusing: false,
+            densifying: false,
         }
+    }
+
+    /// **For measuring harnesses only**: the loop allpasses' fractions of their lines' loops, in
+    /// place of [`LOOP_FRACTIONS`], to choose them by. Not for the plugin.
+    #[doc(hidden)]
+    pub fn set_loop_fractions(&mut self, fractions: [f64; 2]) {
+        self.loop_fractions = fractions;
+    }
+
+    /// **For measuring harnesses only**: the loop allpasses' clock ceiling, in place of
+    /// [`LOOP_CLOCK_MULTIPLE`], to measure it by. Not for the plugin.
+    #[doc(hidden)]
+    pub fn set_loop_clock_multiple(&mut self, multiple: f64) {
+        self.loop_clock_multiple = multiple;
+    }
+
+    /// **For measuring harnesses only**: which of each input cascade's four allpasses run, to
+    /// weigh two against four (density and cost, the plan's P9b). Not for the plugin.
+    #[doc(hidden)]
+    pub fn set_input_cascade(&mut self, run: [bool; 4]) {
+        self.input_cascade = run;
+    }
+
+    /// A loop allpass's delay at its clock: its chip's length, and the host sample both its paths
+    /// read it one on (`crate::allpass`).
+    fn allpass_delay_s(&self, clock_hz: f64) -> f64 {
+        DIFFUSER_CHIP.stages() as f64 / (STAGES_PER_CLOCK_PERIOD as f64 * clock_hz)
+            + 1.0 / self.sample_rate as f64
+    }
+
+    /// The diffusers' chip allpasses, every one, the input cascades' then the loop's: set alike,
+    /// and for tests and examples their noiseless twins (`ChipAllpass::chip_mut`).
+    #[doc(hidden)]
+    pub fn diffusers_mut(&mut self) -> impl Iterator<Item = &mut ChipAllpass> {
+        self.diffusers
+            .iter_mut()
+            .flatten()
+            .chain(self.loop_allpasses.iter_mut())
     }
 
     /// The tap motion's twelve LFOs at their seeds, **tap k of the twelve set off at k/12 of a
@@ -608,6 +794,8 @@ impl Room {
             }
         }
         self.motion.v = c.motion.depth.clamp(0.0, 1.0) as f64;
+        self.diffusion.v = c.diffusion.clamp(0.0, 1.0) as f64;
+        self.density.v = c.density.clamp(0.0, 1.0) as f64;
     }
 
     /// Empty the lines and everything after them, and apply a waiting structural change.
@@ -618,7 +806,15 @@ impl Room {
                 b.set_filter_mode(shape.filter);
             }
             self.shape = shape;
+            for ap in self.diffusers_mut() {
+                ap.set_filter_mode(shape.filter);
+            }
         }
+        for ap in self.diffusers_mut() {
+            ap.clear();
+        }
+        self.diffusing = false;
+        self.densifying = false;
         for (b, s) in self.lines.iter_mut().zip(self.state.iter_mut()) {
             b.clear();
             s.tilt.reset();
@@ -849,6 +1045,49 @@ impl Room {
         let (rest, steepest) = chip_slopes(self.shape.chip, bias);
         let tone = moved(tr[target::TONE], c.tone, off[target::TONE]);
         let drive = moved(tr[target::DRIVE], c.drive, off[target::DRIVE]);
+        // Diffusion and Density: each share smoothed, landing on zero exactly, where its path
+        // stops and its chips empty, to start from silence when it is raised again.
+        let share = |smooth: &mut Smooth, knob: f32, offset: f32, travel: Travel| {
+            let to = moved(travel, finite_or(knob, 0.0), offset).clamp(0.0, 1.0) as f64;
+            let v = smooth.next(to);
+            if to == 0.0 && v < SHARE_FLOOR {
+                smooth.v = 0.0;
+                0.0
+            } else {
+                v
+            }
+        };
+        let diffusion = share(
+            &mut self.diffusion,
+            c.diffusion,
+            off[target::DIFFUSION],
+            tr[target::DIFFUSION],
+        );
+        let density = DENSITY_TOP
+            * share(
+                &mut self.density,
+                c.density,
+                off[target::DENSITY],
+                tr[target::DENSITY],
+            );
+        if diffusion == 0.0 && self.diffusing {
+            self.diffusers
+                .iter_mut()
+                .flatten()
+                .for_each(ChipAllpass::clear);
+            self.diffusing = false;
+        }
+        if density == 0.0 && self.densifying {
+            self.loop_allpasses.iter_mut().for_each(ChipAllpass::clear);
+            self.densifying = false;
+        }
+        self.diffusing |= diffusion > 0.0;
+        self.densifying |= density > 0.0;
+        if self.diffusing || self.densifying {
+            for ap in self.diffusers_mut() {
+                ap.set_bias(bias);
+            }
+        }
 
         let mut k = Ctl {
             clocks,
@@ -861,6 +1100,8 @@ impl Room {
             mix: moved(tr[target::MIX], c.mix, off[target::MIX]).clamp(0.0, 1.0) as f64,
             mix_moved: off[target::MIX] != 0.0,
             decay_reach_s: self.decay_reach(decay_s),
+            diffusion: diffusion as f32,
+            density: density as f32,
             ..Ctl::default()
         };
 
@@ -912,13 +1153,34 @@ impl Room {
 
             // The room is fed each line's last tap, the line's whole length: the loop delay g is
             // set from. The taps go to the output alone (NOTES.md, *The room is fed the last tap*).
-            let loop_s = stages_to_periods(tap_stages[TAPS - 1]) / clocks[i];
+            let mut loop_s = stages_to_periods(tap_stages[TAPS - 1]) / clocks[i];
+            let (line_s, mut lap_s, mut allpass_s) = (loop_s, loop_s, 0.0);
+            if density > 0.0 {
+                // The loop allpass, a fixed fraction of the line's own loop, clocked with it; the
+                // gain is set from the loop and the fitted share of its delay (P9c), and the
+                // longest lap is the two together.
+                let clock = diffuser_clock_under(
+                    self.loop_fractions[i] * loop_s,
+                    self.sample_rate,
+                    self.loop_clock_multiple,
+                );
+                k.loop_clocks[i] = clock;
+                let delay = self.allpass_delay_s(clock);
+                allpass_s = delay;
+                lap_s += delay;
+                loop_s += density_delay(density) * delay;
+            }
+            k.lap_s = k.lap_s.max(lap_s);
             let jot = 10f64.powf(-3.0 * loop_s / decay_s) / rest;
-            k.g[i] = jot.min((1.0 - CEILING_MARGIN) / steepest) as f32;
+            let ceiling = (1.0 - CEILING_MARGIN) / steepest;
+            k.g[i] = jot.min(ceiling) as f32;
             self.readings[i] = LineReading {
                 clock_hz: clocks[i],
                 loop_s,
+                line_s,
+                allpass_s,
                 gain: k.g[i],
+                held: jot > ceiling,
             };
         }
         self.ctl = k;
@@ -978,16 +1240,37 @@ impl Room {
             k.g[1] * self.state[1].takeoff,
         ];
         let inputs = [dry_l, dry_r];
+        let dt = 1.0 / sr;
         let (mut wet_l, mut wet_r) = (0f32, 0f32);
         // The two lines' state, `Bbd`, input and controls are indexed together.
         #[allow(clippy::needless_range_loop)]
         for i in 0..2 {
             let s = &mut self.state[i];
-            let x = s.tilt.process(inputs[i], k.tone) * k.drive;
-            let fb = k.m[i][0] * returns[0] + k.m[i][1] * returns[1];
+            let mut x = s.tilt.process(inputs[i], k.tone) * k.drive;
+            if k.diffusion > 0.0 {
+                // The input cascade, after Tone and Drive: its chips take the driven level.
+                let mut y = x;
+                for (((ap, &clock), &g), &run) in self.diffusers[i]
+                    .iter_mut()
+                    .zip(&self.diffuser_clocks)
+                    .zip(&INPUT_GAINS)
+                    .zip(&self.input_cascade)
+                {
+                    if run {
+                        y = ap.process(y, g, clock, dt);
+                    }
+                }
+                x += k.diffusion * (y - x);
+            }
+            let mut fb = k.m[i][0] * returns[0] + k.m[i][1] * returns[1];
+            if k.density > 0.0 {
+                // The loop allpass, after the matrix, before the line it feeds.
+                let clock = Clock::from_hz(k.loop_clocks[i]);
+                let y = self.loop_allpasses[i].process(fb, LOOP_GAIN, clock, dt);
+                fb += k.density * (y - fb);
+            }
             let into = finite_or(x + fb, 0.0);
-            let (mixed, tail) =
-                self.lines[i].process(into, Clock::from_hz(k.clocks[i]), 1.0 / sr, true);
+            let (mixed, tail) = self.lines[i].process(into, Clock::from_hz(k.clocks[i]), dt, true);
             s.takeoff = s.take.process(tail);
             let wet = s.out.process(mixed) * k.out_gain[i] / k.drive * self.fade;
             wet_l += wet * k.pan[i][0];
@@ -1002,7 +1285,7 @@ impl Room {
         // The snap, judged over the quiet, never at the controls now (the delay's rule): the
         // largest Decay and the longest lap the quiet has seen, the Decay the longest the routes
         // can reach.
-        let lap = self.readings[0].loop_s.max(self.readings[1].loop_s);
+        let lap = k.lap_s;
         if loud {
             self.quiet_s = 0.0;
             self.t_max = k.decay_reach_s;
@@ -1060,6 +1343,9 @@ mod tests {
         for l in room.lines_mut() {
             l.silence_noise();
         }
+        for ap in room.diffusers_mut() {
+            ap.chip_mut().silence_noise();
+        }
     }
 
     /// Render `n` samples of an impulse (left only, or both) through a fresh room.
@@ -1074,6 +1360,17 @@ mod tests {
             r.push(b);
         }
         (l, r)
+    }
+
+    /// **The fitted law is the table's, and nothing at zero**: Density 0 sets no delay, to the bit.
+    #[test]
+    fn the_density_law_is_its_points_and_nothing_at_zero() {
+        assert_eq!(density_delay(0.0), 0.0);
+        for (d, a) in DENSITY_LAW {
+            assert!((density_delay(d) - a).abs() < 1e-12, "{d}");
+        }
+        assert!((density_delay(0.375) - (-0.523 - 0.534) / 2.0).abs() < 1e-12);
+        assert_eq!(density_delay(2.0), DENSITY_LAW[5].1);
     }
 
     #[test]

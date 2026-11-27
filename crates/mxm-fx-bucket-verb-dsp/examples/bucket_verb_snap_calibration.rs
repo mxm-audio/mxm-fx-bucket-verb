@@ -13,7 +13,11 @@
 //! taps. `T_max` is then the longest Decay the routes can reach, which is what the room's snap waits
 //! for.
 //!
-//! `cargo run --release --example bucket_verb_snap_calibration -- <out.tsv>`
+//! **P9's cases** (`shares-*`): the diffusers in the room, Diffusion and Density each alone and
+//! together, at the bank's room, the ladder's taps and a long Size, and both moved by 20 Hz LFOs.
+//! The lap is the room's own, a loop allpass's delay in it.
+//!
+//! `cargo run --release --example bucket_verb_snap_calibration -- <out.tsv> [p9]` (`p9`: P9's cases alone)
 
 #[path = "support/mod.rs"]
 mod support;
@@ -280,6 +284,52 @@ fn cases() -> Vec<Case> {
             auto,
         );
     }
+    // P9: the diffusers in the room.
+    for (id, diffusion, density) in [
+        ("shares-100-0", 1.0, 0.0),
+        ("shares-0-100", 0.0, 1.0),
+        ("shares-50-50", 0.5, 0.5),
+        ("shares-100-100", 1.0, 1.0),
+    ] {
+        let c = Controls {
+            diffusion,
+            density,
+            ..base
+        };
+        push(id, s0, c, Auto::None);
+        push(
+            &format!("{id}-ladder"),
+            s0,
+            Controls {
+                taps: [LADDER, LADDER],
+                ..c
+            },
+            Auto::None,
+        );
+        push(
+            &format!("{id}-200ms"),
+            s0,
+            Controls { size_s: 0.2, ..c },
+            Auto::None,
+        );
+    }
+    {
+        let mut c = Controls {
+            diffusion: 0.5,
+            density: 0.5,
+            ..base
+        };
+        c.lfo[source::LFO1].shape = LfoShape::Square;
+        c.lfo[source::LFO2].shape = LfoShape::SampleAndHold;
+        for s in [source::LFO1, source::LFO2] {
+            c.lfo[s].rate_hz = 20.0;
+            for t in [target::DIFFUSION, target::DENSITY] {
+                c.routing.present[t][s] = true;
+                c.routing.amounts[t][s] = 1.0;
+            }
+        }
+        push("shares-lfo", s0, c, Auto::None);
+    }
     // P7c: the movement at its most violent.
     let ladder = Controls {
         taps: [LADDER, LADDER],
@@ -327,7 +377,8 @@ fn run(case: &Case, excitation: &str) -> (String, Option<f64>) {
         if i >= n_ex {
             t_max = t_max.max(decay_reach(&c));
             let rd = room.readings();
-            lap_max = lap_max.max(rd[0].loop_s.max(rd[1].loop_s));
+            let lap = |x: &mxm_fx_bucket_verb_dsp::LineReading| x.line_s + x.allpass_s;
+            lap_max = lap_max.max(lap(&rd[0]).max(lap(&rd[1])));
         }
     });
     let mut idle = room(case.shape, &case.c, false);
@@ -394,7 +445,11 @@ fn main() {
     let out = std::env::args()
         .nth(1)
         .expect("usage: bucket_verb_snap_calibration <out.tsv>");
-    let all = cases();
+    let p9 = std::env::args().nth(2).as_deref() == Some("p9");
+    let all: Vec<Case> = cases()
+        .into_iter()
+        .filter(|c| !p9 || c.id.starts_with("shares-"))
+        .collect();
     let work: Vec<_> = all
         .iter()
         .flat_map(|c| ["burst", "noise", "tone"].into_iter().map(move |e| (c, e)))

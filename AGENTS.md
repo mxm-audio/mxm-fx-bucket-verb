@@ -105,7 +105,8 @@ chip's six taps are individual delays on their own faders; and the two lines are
 orthogonal matrix whose Couple runs from two separate feedback delays to one room. Every idea that
 makes the room is a control, so the user can walk from one echo to a joined room and on into the
 metallic and the warbling; two LFOs reach its continuous controls through the collection's shared
-modulation, and a tap motion moves each of the twelve taps on a sequence of its own.
+modulation, a tap motion moves each of the twelve taps on a sequence of its own, and chip allpasses
+diffuse each line's input and its loop.
 
 It is one of the MXM products, each in its own repository under
 [github.com/mxm-audio](https://github.com/mxm-audio), built on the MIT-licensed
@@ -126,23 +127,26 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
   (design system §14): its parameters, ids, ranges, Init, presets and control map. Implement it, do not
   re-decide it; approved by the owner (2026-11-25).
 
-- **Where it stands** (2026-11-26): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
+- **Where it stands** (2026-11-27): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
   its verification in `tests/verification.rs`), P4 built (the CLAP and VST3 shell, its host tests
   through MXM Player), P5 built (the editor: four cards and the room display), P6 the bank's tests
   and renders, P7 built (the brief's §12, approved: two LFOs on
   mxm-kit's standard LFO and the shared routing, the tap motion; the owner played it in newDAWn), P8's fifty presets,
-  diffuse first, for the owner's ear.
+  diffuse first, P9 built (the brief's §13, approved: Diffusion and Density, chip allpasses at the
+  input and in the loop; the owner played it: "It works"), P10 the fifty re-tuned with them, for the
+  owner's ear. Next, the owner's call: four lines, for density.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The kit
   and MXM Player from their `main`, nice-plug, egui-baseview and nice-plug-egui from their MXM
   forks (`[patch.crates-io]`). The movement is the kit's: `mxm-lfo` the LFOs, `mxm-modulation` and
-  `mxm-modulation-params` the routes. The two lines are **mxm-bucket-delay's device, as it is**
+  `mxm-modulation-params` the routes. The two lines and the ten diffusers are **mxm-bucket-delay's device, as it is**
   (`mxm-bucket-delay-dsp`), so a change there changes this room too; its `test-hooks` feature (a
   noiseless twin) is taken through `[dev-dependencies]` alone.
 - **Two tiers of tests.** The fast tier builds the DSP crate and the plugin only, the loop for a
   change. `plugins/mxm-fx-bucket-verb/host-tests` loads the release bundle through MXM Player: a
   separate package, so the fast tier never builds the player.
-- `tools/` holds the listening page's driver (`make_page.py`); its renders go to `tools/data/`, which
-  git ignores.
+- `tools/` holds the listening page's driver (`make_page.py`) and the measuring scripts
+  (`echo_density.py`, `diffusion_estimate.py`, `fit_density_decay.py`); their data goes to
+  `tools/data/`, which git ignores.
 
 ## Windows, Linux and macOS — all three, always
 
@@ -188,6 +192,6 @@ On Linux, builds go under `MXM_BUILD_ROOT` (`$MXM_BUILD_ROOT/effects/mxm-fx-buck
 
 | Doc | Scope |
 |---|---|
-| [`crates/mxm-fx-bucket-verb-dsp/AGENTS.md`](crates/mxm-fx-bucket-verb-dsp/AGENTS.md) | The room: two of the delay's lines, the clocks, the matrix, the decay law, the taps, the movement (the LFOs' routes and the tap motion), and the examples |
+| [`crates/mxm-fx-bucket-verb-dsp/AGENTS.md`](crates/mxm-fx-bucket-verb-dsp/AGENTS.md) | The room: two of the delay's lines, the clocks, the matrix, the decay law, the taps, the movement (the LFOs' routes and the tap motion), the diffusion, and the examples |
 | [`plugins/AGENTS.md`](plugins/AGENTS.md) | Shared plugin conventions: nice-plug, the init patch, presets, `process()` rules, the editor contract, and installing a bundle in a DAW |
-| [`plugins/mxm-fx-bucket-verb/AGENTS.md`](plugins/mxm-fx-bucket-verb/AGENTS.md) | Identity, the brief's thirty-two parameters and §12's fifty for the movement, the room's targets and activity, layouts, presets, telemetry, the editor and the host tests |
+| [`plugins/mxm-fx-bucket-verb/AGENTS.md`](plugins/mxm-fx-bucket-verb/AGENTS.md) | Identity, the brief's thirty-two parameters, §12's fifty for the movement and §13's ten for the diffusion, the room's targets and activity, layouts, presets, telemetry, the editor and the host tests |

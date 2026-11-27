@@ -1,5 +1,6 @@
 //! The factory bank: fifty presets, diffuse first, written from the table below (the brief,
-//! *Factory presets*; P8 of ops' `plans/plan-mxm-fx-bucket-verb.md`).
+//! *Factory presets*; P8 of ops' `plans/plan-mxm-fx-bucket-verb.md`), re-tuned with Diffusion and
+//! Density at P10.
 //!
 //! ```bash
 //! cargo run -p mxm-fx-bucket-verb --release --example build_presets
@@ -145,9 +146,17 @@ fn patch(
 /// **Fifty, diffuse first** (the brief, *Factory presets*; the owner, 2026-11-25: "Just make the
 /// sounds more diffuse", "Reverb focused"): rooms, halls, chambers and plates, ambiences and washes,
 /// the chips' own lo-fi spaces, and a few echoes and rings that show what the other controls do.
+///
+/// **Diffusion and Density where they fit, the bank still a bucket brigade's** (the owner,
+/// 2026-11-27: "Update the presets to use it where it fits. We still want to keep them bbd like"):
+/// enough Diffusion to take the slap off the onset, never so much that the taps' reflections and the
+/// chips' grain are gone; the halls, plates and washes the most, the chips' own spaces the least, and
+/// the echoes and rings none, Echo hall's Density aside, which blurs its repeats into a hall. Each
+/// is a chip allpass, so what they add is the chips' own filtering and hiss.
 fn catalogue() -> Vec<Patch> {
     vec![
-        // ---- Rooms: Couple 100 %, Sign Minus, the taps' early reflections and a light motion.
+        // ---- Rooms: Couple 100 %, Sign Minus, the taps' early reflections and a light motion;
+        //      Diffusion to soften the slap, a little Density.
         patch(
             "small-room",
             "Small room",
@@ -155,6 +164,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "22 ms"),
                 ("decay", "0.8 s"),
+                ("diffusion", "70 %"),
+                ("density", "30 %"),
                 ("tap_motion", "10 %"),
                 ("tap_rate", "1.5 Hz"),
                 ("wobble", "5 %"),
@@ -169,6 +180,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "22 ms"),
                 ("decay", "1.0 s"),
+                ("diffusion", "70 %"),
+                ("density", "35 %"),
                 ("tone", "-15 %"),
                 ("tap_motion", "15 %"),
                 ("tap_rate", "0.8 Hz"),
@@ -183,6 +196,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "18 ms"),
                 ("decay", "0.9 s"),
+                ("diffusion", "65 %"),
+                ("density", "30 %"),
                 ("tone", "+15 %"),
                 ("tap_motion", "12 %"),
                 ("tap_rate", "2 Hz"),
@@ -196,6 +211,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "20 ms"),
                 ("decay", "0.6 s"),
+                ("diffusion", "65 %"),
+                ("density", "25 %"),
                 ("tap_motion", "8 %"),
                 ("mix", "20 %"),
             ],
@@ -207,6 +224,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "24 ms"),
                 ("decay", "1.1 s"),
+                ("diffusion", "70 %"),
+                ("density", "30 %"),
                 ("bias", "+20 %"),
                 ("drive", "+3.0 dB"),
                 ("tap_motion", "10 %"),
@@ -222,6 +241,8 @@ fn catalogue() -> Vec<Patch> {
                 ("size", "25 ms"),
                 ("ratio", "1.27"),
                 ("decay", "1.4 s"),
+                ("diffusion", "75 %"),
+                ("density", "40 %"),
                 ("tap_motion", "15 %"),
                 ("tap_rate", "0.7 Hz"),
                 ("wobble", "6 %"),
@@ -237,6 +258,8 @@ fn catalogue() -> Vec<Patch> {
                 ("size", "28 ms"),
                 ("ratio", "φ"),
                 ("decay", "1.8 s"),
+                ("diffusion", "75 %"),
+                ("density", "45 %"),
                 ("tap_motion", "18 %"),
                 ("tap_rate", "0.5 Hz"),
                 ("wobble", "8 %"),
@@ -252,6 +275,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "45 ms"),
                 ("decay", "1.6 s"),
+                ("diffusion", "70 %"),
+                ("density", "40 %"),
                 ("tone", "-30 %"),
                 ("tap_motion", "12 %"),
                 ("mix", "28 %"),
@@ -265,6 +290,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "16 ms"),
                 ("decay", "1.2 s"),
+                ("diffusion", "50 %"),
+                ("density", "20 %"),
                 ("tone", "+20 %"),
                 ("tap_motion", "20 %"),
                 ("tap_smooth", "40 %"),
@@ -280,21 +307,26 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "30 ms"),
                 ("decay", "1.0 s"),
+                ("diffusion", "60 %"),
+                ("density", "30 %"),
                 ("bias", "+60 %"),
                 ("drive", "+9.0 dB"),
                 ("tap_motion", "10 %"),
                 ("mix", "25 %"),
             ],
         ),
-        // ---- Halls: longer Sizes, Spread, the motion and Wobble smearing the modes.
+        // ---- Halls: long Sizes, Diffusion and Density making their laps a tail, Spread, the motion
+        //      and Wobble smearing the modes.
         patch(
             "hall",
             "Hall",
             &[ER_DENSE, SHIMMER],
             &[
                 ("chip", "4096"),
-                ("size", "28 ms"),
+                ("size", "45 ms"),
                 ("decay", "3.0 s"),
+                ("diffusion", "80 %"),
+                ("density", "60 %"),
                 ("spread", "100 %"),
                 ("tap_motion", "15 %"),
                 ("tap_rate", "0.4 Hz"),
@@ -310,9 +342,11 @@ fn catalogue() -> Vec<Patch> {
             "Concert hall",
             &[ER_DENSE, SHIMMER, DRIFT],
             &[
-                ("size", "28 ms"),
+                ("size", "55 ms"),
                 ("ratio", "φ"),
                 ("decay", "3.5 s"),
+                ("diffusion", "85 %"),
+                ("density", "65 %"),
                 ("tap_motion", "18 %"),
                 ("tap_rate", "0.3 Hz"),
                 ("wobble", "10 %"),
@@ -327,8 +361,10 @@ fn catalogue() -> Vec<Patch> {
             "Large hall",
             &[ER_DENSE, SHIMMER],
             &[
-                ("size", "30 ms"),
+                ("size", "65 ms"),
                 ("decay", "5.0 s"),
+                ("diffusion", "85 %"),
+                ("density", "70 %"),
                 ("spread", "100 %"),
                 ("tap_motion", "20 %"),
                 ("tap_rate", "0.4 Hz"),
@@ -345,8 +381,10 @@ fn catalogue() -> Vec<Patch> {
             &[ER_DENSE, SHIMMER],
             &[
                 ("chip", "1024"),
-                ("size", "50 ms"),
+                ("size", "60 ms"),
                 ("decay", "5.5 s"),
+                ("diffusion", "80 %"),
+                ("density", "65 %"),
                 ("tone", "-25 %"),
                 ("tap_motion", "15 %"),
                 ("wobble", "10 %"),
@@ -360,8 +398,10 @@ fn catalogue() -> Vec<Patch> {
             &[ER_DENSE, SHIMMER],
             &[
                 ("chip", "4096"),
-                ("size", "28 ms"),
+                ("size", "40 ms"),
                 ("decay", "3.2 s"),
+                ("diffusion", "80 %"),
+                ("density", "60 %"),
                 ("tone", "+15 %"),
                 ("tap_motion", "15 %"),
                 ("tap_rate", "0.6 Hz"),
@@ -374,9 +414,11 @@ fn catalogue() -> Vec<Patch> {
             "Stone hall",
             &[ER_DENSE, SHIMMER],
             &[
-                ("size", "26 ms"),
+                ("size", "45 ms"),
                 ("ratio", "1.41"),
                 ("decay", "6.0 s"),
+                ("diffusion", "75 %"),
+                ("density", "55 %"),
                 ("bias", "-30 %"),
                 ("tap_motion", "12 %"),
                 ("mix", "30 %"),
@@ -390,8 +432,10 @@ fn catalogue() -> Vec<Patch> {
             &[ER_DENSE, SHIMMER, DRIFT],
             &[
                 ("chip", "4096"),
-                ("size", "30 ms"),
+                ("size", "70 ms"),
                 ("decay", "7.0 s"),
+                ("diffusion", "85 %"),
+                ("density", "75 %"),
                 ("spread", "100 %"),
                 ("tap_motion", "25 %"),
                 ("tap_rate", "0.25 Hz"),
@@ -407,15 +451,18 @@ fn catalogue() -> Vec<Patch> {
             "Small hall",
             &[ER_DENSE, SHIMMER],
             &[
-                ("size", "26 ms"),
+                ("size", "35 ms"),
                 ("decay", "2.2 s"),
+                ("diffusion", "75 %"),
+                ("density", "50 %"),
                 ("tap_motion", "15 %"),
                 ("wobble", "6 %"),
                 ("rate", "0.3 Hz"),
                 ("mix", "26 %"),
             ],
         ),
-        // ---- Chambers and plates: plates are short Sizes made dense by every tap and the motion.
+        // ---- Chambers and plates: plates are short Sizes made dense by every tap, the motion and
+        //      the most Diffusion.
         patch(
             "chamber",
             "Chamber",
@@ -424,6 +471,8 @@ fn catalogue() -> Vec<Patch> {
                 ("size", "24 ms"),
                 ("ratio", "1.27"),
                 ("decay", "2.0 s"),
+                ("diffusion", "70 %"),
+                ("density", "50 %"),
                 ("tap_motion", "15 %"),
                 ("tap_rate", "1 Hz"),
                 ("wobble", "6 %"),
@@ -439,6 +488,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "30 ms"),
                 ("decay", "2.6 s"),
+                ("diffusion", "70 %"),
+                ("density", "45 %"),
                 ("tap_motion", "20 %"),
                 ("tap_smooth", "80 %"),
                 ("mix", "28 %"),
@@ -454,6 +505,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "12 ms"),
                 ("decay", "2.2 s"),
+                ("diffusion", "90 %"),
+                ("density", "60 %"),
                 ("tone", "+10 %"),
                 ("tap_motion", "25 %"),
                 ("tap_rate", "2.5 Hz"),
@@ -470,6 +523,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "10 ms"),
                 ("decay", "1.6 s"),
+                ("diffusion", "85 %"),
+                ("density", "50 %"),
                 ("tone", "+25 %"),
                 ("tap_motion", "30 %"),
                 ("tap_rate", "3 Hz"),
@@ -483,6 +538,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "14 ms"),
                 ("decay", "2.8 s"),
+                ("diffusion", "90 %"),
+                ("density", "60 %"),
                 ("tone", "-20 %"),
                 ("tap_motion", "25 %"),
                 ("tap_rate", "2 Hz"),
@@ -497,6 +554,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "16 ms"),
                 ("decay", "4.5 s"),
+                ("diffusion", "95 %"),
+                ("density", "70 %"),
                 ("tap_motion", "30 %"),
                 ("tap_rate", "1.5 Hz"),
                 ("wobble", "8 %"),
@@ -512,6 +571,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "13 ms"),
                 ("decay", "1.8 s"),
+                ("diffusion", "85 %"),
+                ("density", "50 %"),
                 ("tone", "+5 %"),
                 ("tap_motion", "20 %"),
                 ("tap_rate", "2 Hz"),
@@ -525,6 +586,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "11 ms"),
                 ("decay", "1.2 s"),
+                ("diffusion", "80 %"),
+                ("density", "45 %"),
                 ("drive", "+3.0 dB"),
                 ("tap_motion", "25 %"),
                 ("tap_smooth", "70 %"),
@@ -532,7 +595,8 @@ fn catalogue() -> Vec<Patch> {
                 ("mix", "22 %"),
             ],
         ),
-        // ---- Ambiences and washes: from a breath of space to decays that do not end.
+        // ---- Ambiences and washes: from a breath of space to decays that do not end, the long
+        //      ones on long Sizes with Diffusion and Density high.
         patch(
             "ambience",
             "Ambience",
@@ -541,6 +605,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "25 ms"),
                 ("decay", "0.5 s"),
+                ("diffusion", "60 %"),
+                ("density", "30 %"),
                 ("tap_motion", "15 %"),
                 ("mix", "18 %"),
             ],
@@ -550,8 +616,10 @@ fn catalogue() -> Vec<Patch> {
             "Wash",
             &[ER_DENSE, SHIMMER, DRIFT],
             &[
-                ("size", "28 ms"),
+                ("size", "45 ms"),
                 ("decay", "9.0 s"),
+                ("diffusion", "95 %"),
+                ("density", "80 %"),
                 ("tap_motion", "30 %"),
                 ("tap_rate", "0.3 Hz"),
                 ("wobble", "15 %"),
@@ -567,8 +635,10 @@ fn catalogue() -> Vec<Patch> {
             &[ER_DENSE, SHIMMER, DRIFT],
             &[
                 ("chip", "4096"),
-                ("size", "22 ms"),
+                ("size", "35 ms"),
                 ("decay", "12 s"),
+                ("diffusion", "100 %"),
+                ("density", "90 %"),
                 ("spread", "120 %"),
                 ("tap_motion", "40 %"),
                 ("tap_rate", "0.5 Hz"),
@@ -583,14 +653,16 @@ fn catalogue() -> Vec<Patch> {
             "Endless",
             &[ER_DENSE, SHIMMER, DRIFT],
             &[
-                ("size", "30 ms"),
+                ("size", "50 ms"),
                 ("decay", "20 s"),
+                ("diffusion", "90 %"),
+                ("density", "85 %"),
                 ("tap_motion", "30 %"),
                 ("wobble", "12 %"),
                 ("rate", "0.1 Hz"),
                 ("mix", "40 %"),
-                ("a_level", "-2.0 dB"),
-                ("b_level", "-2.0 dB"),
+                ("a_level", "-6.0 dB"),
+                ("b_level", "-6.0 dB"),
             ],
         ),
         patch(
@@ -601,6 +673,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "18 ms"),
                 ("decay", "6.0 s"),
+                ("diffusion", "85 %"),
+                ("density", "65 %"),
                 ("tone", "+20 %"),
                 ("tap_motion", "35 %"),
                 ("tap_rate", "4 Hz"),
@@ -615,6 +689,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "60 ms"),
                 ("decay", "6.0 s"),
+                ("diffusion", "70 %"),
+                ("density", "60 %"),
                 ("tone", "-50 %"),
                 ("wobble", "30 %"),
                 ("rate", "0.3 Hz"),
@@ -632,6 +708,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "50 ms"),
                 ("decay", "4.0 s"),
+                ("diffusion", "70 %"),
+                ("density", "55 %"),
                 ("bias", "+40 %"),
                 ("wobble", "20 %"),
                 ("rate", "0.5 Hz"),
@@ -646,8 +724,10 @@ fn catalogue() -> Vec<Patch> {
             "Slow bloom",
             &[ER_DENSE, SHIMMER],
             &[
-                ("size", "32 ms"),
+                ("size", "50 ms"),
                 ("decay", "10 s"),
+                ("diffusion", "90 %"),
+                ("density", "75 %"),
                 ("tap_motion", "25 %"),
                 ("tap_rate", "0.15 Hz"),
                 ("mix", "40 %"),
@@ -661,8 +741,10 @@ fn catalogue() -> Vec<Patch> {
             &[ER_DENSE, SHIMMER],
             &[
                 ("chip", "4096"),
-                ("size", "26 ms"),
+                ("size", "40 ms"),
                 ("decay", "8.0 s"),
+                ("diffusion", "85 %"),
+                ("density", "75 %"),
                 ("tap_motion", "25 %"),
                 ("wobble", "10 %"),
                 ("lfo2_shape", "Smooth random"),
@@ -679,8 +761,10 @@ fn catalogue() -> Vec<Patch> {
             "Frozen hall",
             &[ER_DENSE, SHIMMER, DRIFT],
             &[
-                ("size", "30 ms"),
+                ("size", "60 ms"),
                 ("decay", "20 s"),
+                ("diffusion", "90 %"),
+                ("density", "85 %"),
                 ("tap_motion", "30 %"),
                 ("wobble", "8 %"),
                 ("mix", "45 %"),
@@ -688,7 +772,8 @@ fn catalogue() -> Vec<Patch> {
                 ("b_level", "-3.0 dB"),
             ],
         ),
-        // ---- The chips' own spaces: slow clocks, the trimmer off its minimum, dark walls.
+        // ---- The chips' own spaces: slow clocks, the trimmer off its minimum, dark walls; Diffusion
+        //      lighter, so the grain stays in front.
         patch(
             "bucket-room",
             "Bucket room",
@@ -697,6 +782,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "60 ms"),
                 ("decay", "2.0 s"),
+                ("diffusion", "55 %"),
+                ("density", "30 %"),
                 ("bias", "+50 %"),
                 ("drive", "+6.0 dB"),
                 ("tap_motion", "15 %"),
@@ -712,6 +799,8 @@ fn catalogue() -> Vec<Patch> {
                 ("filter", "Fixed"),
                 ("size", "70 ms"),
                 ("decay", "5.0 s"),
+                ("diffusion", "70 %"),
+                ("density", "50 %"),
                 ("tone", "-20 %"),
                 ("tap_motion", "20 %"),
                 ("wobble", "12 %"),
@@ -728,6 +817,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "70 ms"),
                 ("decay", "3.0 s"),
+                ("diffusion", "60 %"),
+                ("density", "35 %"),
                 ("bias", "-60 %"),
                 ("drive", "+9.0 dB"),
                 ("tap_motion", "15 %"),
@@ -741,6 +832,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "25 ms"),
                 ("decay", "2.5 s"),
+                ("diffusion", "60 %"),
+                ("density", "35 %"),
                 ("wobble", "50 %"),
                 ("rate", "1.2 Hz"),
                 ("tap_motion", "15 %"),
@@ -756,6 +849,8 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "30 ms"),
                 ("decay", "4.0 s"),
+                ("diffusion", "70 %"),
+                ("density", "45 %"),
                 ("wobble", "70 %"),
                 ("rate", "0.35 Hz"),
                 ("mix", "32 %"),
@@ -771,6 +866,8 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "14 ms"),
                 ("decay", "2.2 s"),
+                ("diffusion", "70 %"),
+                ("density", "45 %"),
                 ("bias", "+80 %"),
                 ("drive", "+12.0 dB"),
                 ("tap_motion", "25 %"),
@@ -786,6 +883,7 @@ fn catalogue() -> Vec<Patch> {
                 ("filter", "Fixed"),
                 ("size", "30 ms"),
                 ("decay", "1.2 s"),
+                ("diffusion", "35 %"),
                 ("tone", "+40 %"),
                 ("bias", "+40 %"),
                 ("mix", "30 %"),
@@ -798,13 +896,16 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "24 ms"),
                 ("decay", "2.4 s"),
+                ("diffusion", "70 %"),
+                ("density", "45 %"),
                 ("tone", "-15 %"),
                 ("drive", "+4.0 dB"),
                 ("tap_motion", "15 %"),
                 ("mix", "28 %"),
             ],
         ),
-        // ---- Echoes into rooms, a tempo space, and the rings: what the other controls do.
+        // ---- Echoes into rooms, a tempo space, and the rings: what the other controls do, their
+        //      echoes discrete (a loop allpass would also smear a synced echo past its division).
         patch(
             "echo-hall",
             "Echo hall",
@@ -813,6 +914,7 @@ fn catalogue() -> Vec<Patch> {
                 ("couple", "50 %"),
                 ("size", "250 ms"),
                 ("decay", "4.0 s"),
+                ("density", "60 %"),
                 ("a_tap4", "50 %"),
                 ("tap_motion", "15 %"),
                 ("mix", "30 %"),
