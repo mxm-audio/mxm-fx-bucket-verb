@@ -104,11 +104,14 @@ like"): rooms at Diffusion 50–75 % and Density 20–45 %, halls at 75–85 and
 35–70 ms, plates at 80–95 % Diffusion, washes the most, the chips' own spaces the least (Radio room
 35 % and no Density); the echoes and rings none, but Echo hall's Density 60 %, since a loop allpass
 smears a synced echo past its division. Nothing that makes the chips' sound was touched. Measured on
-the same impulse responses (2026-11-27):
+each preset's impulse response rendered noiseless, P8's bank and P10's alike (2026-11-27; with the
+chips' hiss in, the numbers moved by 0.02 at most, Slap room's tail by 0.08):
 
-- **The onset** (the first 50 ms): rooms 0.30–0.65, halls 0.48–0.73, plates 0.65–0.79, washes
-  0.60–0.71, the chips' own spaces 0.37–0.73; the echoes and rings 0.04–0.12, Echo hall 0.47.
-- **The tail**: every reverb preset 0.97–1.06, against P8's 0.72–0.98.
+- **The onset** (the first 50 ms), 0.13–0.42 at P8: rooms 0.30–0.65, halls 0.48–0.73, the two
+  chambers 0.47–0.52, plates 0.65–0.79, Ambience 0.46 and the washes 0.60–0.71, the chips' own
+  spaces 0.37–0.73; the echoes and rings 0.04–0.12, Echo hall 0.47. **Seven of the 44 reach the
+  plan's onset target of 0.7**; the rest sit where "bbd like" put them, which is the owner's call.
+- **The tail**: every reverb preset 0.96–1.05, against P8's 0.72–0.98.
 - **Peaks** mostly 0–3 dB lower than P8's, none over −6 dBFS; Endless's lines went to −6 dB, its
   held chord having come out 5 dB louder. None clips at −2 dBFS, none is inaudible
   (`tests/the_factory_bank.rs`).

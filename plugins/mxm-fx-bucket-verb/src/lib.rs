@@ -170,6 +170,13 @@ impl MxmFxBucketVerb {
         self.prepare(sample_rate, input_channels);
     }
 
+    /// The room, for a test's or an example's own hooks (the noiseless twin through
+    /// `Room::lines_mut` and `Room::diffusers_mut`). Never called by the plugin itself.
+    #[doc(hidden)]
+    pub fn room_for_test(&mut self) -> &mut Room {
+        &mut self.room
+    }
+
     /// One block, reachable from an integration test. The same entry `process` uses.
     pub fn process_block_for_test(
         &mut self,

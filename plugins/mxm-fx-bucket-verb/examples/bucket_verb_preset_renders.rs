@@ -5,10 +5,14 @@
 //! ```bash
 //! cargo run -p mxm-fx-bucket-verb --release --example bucket_verb_preset_renders -- tools/data/presets
 //! python3 tools/make_page.py tools/data/presets
+//! python3 tools/echo_density.py --noiseless tools/data/presets
 //! ```
 //!
 //! Prints each preset's peak on each sound; `tests/the_factory_bank.rs` holds the floor (no clip,
-//! nothing inaudible), this is what the bank is chosen by.
+//! nothing inaudible), this is what the bank is chosen by. Each preset's `ir.wav` is rendered
+//! **noiseless** (every chip's `silence_noise`, the lines' and the diffusers'), so the chips' hiss
+//! cannot pass for diffusion in `tools/echo_density.py`; the sounds keep their noise, as heard.
+//! With `ir` after the folder, only the impulse responses.
 
 #[path = "../../../crates/mxm-fx-bucket-verb-dsp/examples/support/mod.rs"]
 mod support;
@@ -98,6 +102,7 @@ fn main() {
         .nth(1)
         .expect("usage: bucket_verb_preset_renders <data dir>");
     let root = Path::new(&root);
+    let ir_only = std::env::args().nth(2).as_deref() == Some("ir");
     let sounds = stimuli();
     for (id, _, dry) in &sounds {
         write_wav(&root.join("dry").join(format!("{id}.wav")), &[dry]);
@@ -124,12 +129,20 @@ fn main() {
                 let _ = plugin.params.mix._internal_set_normalized_value(v);
             }
             plugin.prepare_for_test(FS as f32, 1);
+            // Noiseless, after the activation that builds the room's chips.
+            let room = plugin.room_for_test();
+            for line in room.lines_mut() {
+                line.silence_noise();
+            }
+            for allpass in room.diffusers_mut() {
+                allpass.chip_mut().silence_noise();
+            }
             // A unit impulse, then `render`'s five seconds of silence.
             let (l, r) = render(&mut plugin, &[1.0]);
             write_wav(&root.join(&id).join("ir.wav"), &[&l, &r]);
         }
         let mut peaks = String::new();
-        for (sid, _, dry) in &sounds {
+        for (sid, _, dry) in sounds.iter().filter(|_| !ir_only) {
             let mut plugin = load(json);
             let (l, r) = render(&mut plugin, dry);
             assert!(
@@ -160,7 +173,7 @@ fn main() {
     std::fs::write(root.join("settings.tsv"), table).unwrap();
     std::fs::write(
         root.join("header.json"),
-        r#"{"title": "Bucket verb: the factory bank", "eyebrow": "mxm-fx-bucket-verb · P8 · fifty presets, diffuse first", "lede": "Each factory preset loaded as a host loads it, through the plugin, on P1's four sounds at 120 BPM: rooms, halls, chambers and plates, ambiences and washes, the chips' own spaces, then a few echoes and rings. Mono here (the page sums the two outputs); the stereo files are in each preset's renders folder."}"#,
+        r#"{"title": "Bucket verb: the factory bank", "eyebrow": "mxm-fx-bucket-verb · P10 · fifty presets, diffused", "lede": "Each factory preset loaded as a host loads it, through the plugin, on P1's four sounds at 120 BPM: rooms, halls, chambers and plates, ambiences and washes, the chips' own spaces, then a few echoes and rings. Mono here (the page sums the two outputs); the stereo files are in each preset's renders folder."}"#,
     )
     .unwrap();
 }

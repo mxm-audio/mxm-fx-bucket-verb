@@ -145,8 +145,8 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
   change. `plugins/mxm-fx-bucket-verb/host-tests` loads the release bundle through MXM Player: a
   separate package, so the fast tier never builds the player.
 - `tools/` holds the listening page's driver (`make_page.py`) and the measuring scripts
-  (`echo_density.py`, `diffusion_estimate.py`, `fit_density_decay.py`); their data goes to
-  `tools/data/`, which git ignores.
+  (`echo_density.py` and its check `test_echo_density.py`, `diffusion_estimate.py`,
+  `fit_density_decay.py`); their data goes to `tools/data/`, which git ignores.
 
 ## Windows, Linux and macOS — all three, always
 

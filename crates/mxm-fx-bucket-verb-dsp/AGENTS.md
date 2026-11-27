@@ -191,8 +191,9 @@ cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_cpu_spike   
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_motion_probe -- tools/data/motion-probe   # what the tap motion and the clock routes add
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_allpass_gate -- tools/data/allpass-gate.tsv   # the chip allpasses' stable gains
 cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_density_decay -- fit > tools/data/density-decay-fit.tsv && python3 tools/fit_density_decay.py tools/data/density-decay-fit.tsv
-cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_diffusion_sweep -- tools/data/diffusion-sweep && python3 tools/echo_density.py tools/data/diffusion-sweep
+cargo run --release -p mxm-fx-bucket-verb-dsp --example bucket_verb_diffusion_sweep -- tools/data/diffusion-sweep && python3 tools/echo_density.py --noiseless tools/data/diffusion-sweep
 python3 tools/make_page.py                   # the listening page and the sheets of the spike's renders
+python3 tools/test_echo_density.py           # the density tool reads past a quiet gap
 ```
 
 # Child DOX Index

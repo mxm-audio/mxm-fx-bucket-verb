@@ -91,7 +91,9 @@ Owns `src/` (`lib.rs`, `params.rs`, `routes.rs`, `preset.rs`, `telemetry.rs`, `e
   is turned down (`at_mix_zero_the_output_is_the_dry_to_the_bit_and_normal`).
 - **A non-finite input sample is a zero where it enters**, the block bit-identical to one with a
   zero there (`a_non_finite_input_sample_is_a_zero`).
-- `Room::lines_mut` and `Room::set_snap` are the DSP's test hooks and never called here.
+- `Room::lines_mut`, `Room::diffusers_mut` and `Room::set_snap` are the DSP's test hooks, never
+  called by the plugin; `room_for_test` hands an example the room for them (the bank's noiseless
+  impulse responses).
 
 ## Two layouts, and nothing is ever summed
 

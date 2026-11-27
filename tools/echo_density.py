@@ -10,7 +10,11 @@ diffusion; where a render has its noise, a `floor.wav` beside its `ir.wav` (the 
 in) is its floor, and only windows standing 30 dB over it are counted. Near 1 the tail is diffuse, a noise; well under 1 it is separate echoes, as a comb or a slapback is. Measured on
 the sum of the two outputs, from the first sample over the threshold, before the chips' noise floor.
 
-    python3 tools/echo_density.py tools/data/presets
+    python3 tools/echo_density.py --noiseless tools/data/presets
+
+**The mode is explicit**: `--noiseless` says every `ir.wav` was rendered with the chips' noise off
+(`bucket_verb_preset_renders`, `bucket_verb_density_sweep`, `bucket_verb_diffusion_sweep` all are);
+without it an `ir.wav` with no `floor.wav` beside it is refused, never measured with its hiss.
 """
 
 import math
@@ -54,15 +58,19 @@ def profile(h, rate, floor=0.0):
     for a in range(0, len(h) - w, hop):
         seg = h[a:a + w]
         sd = seg.std()
+        # A window with nothing in it, or under the floor's margin, has no density: skipped, so a
+        # quiet gap between sparse echoes does not end the profile before the next arrives.
         if sd <= 0 or sd < floor * 10 ** (FLOOR_MARGIN_DB / 20):
-            break
+            continue
         ned.append(np.mean(np.abs(seg) > sd) / GAUSSIAN)
         times.append((a + w / 2) / rate)
     return np.array(times), np.array(ned)
 
 
 def main():
-    root = Path(sys.argv[1])
+    args = [a for a in sys.argv[1:] if a != "--noiseless"]
+    noiseless = len(args) < len(sys.argv) - 1
+    root = Path(args[0])
     rows = []
     for ir in sorted(root.glob("*/ir.wav")):
         h, rate = read_wav(ir)
@@ -71,6 +79,8 @@ def main():
         if floor_wav.exists():
             f, _ = read_wav(floor_wav)
             floor = float(np.sqrt(np.mean(f ** 2)))
+        elif not noiseless:
+            sys.exit(f"{ir}: no floor.wav beside it; pass --noiseless if it was rendered noiseless")
         t, ned = profile(h, rate, floor)
         means = []
         for _, a, b in WINDOWS:
