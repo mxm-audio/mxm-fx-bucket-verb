@@ -9,9 +9,9 @@
     "is how much reverb is in what you hear. Size and Decay fill the classic verb's fx.verb_size",
     "and fx.verb_decay, whose meanings and log curves are the same.",
     "",
-    "No page of its own (the owner, 2026-11-25): the reverb is private and experimental, and the",
-    "public standard does not carry roles only it would fill. Every other control is reached",
-    "through the panel and the host."
+    "No page of its own (the owner, 2026-11-25): the reverb is experimental and not out to the",
+    "beta testers, and the public standard does not carry roles only it would fill. Every other",
+    "control is reached through the panel and the host."
   ],
   "instruments": [
     {

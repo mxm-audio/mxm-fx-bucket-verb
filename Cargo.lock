@@ -2387,7 +2387,7 @@ dependencies = [
 [[package]]
 name = "mxm-bucket-delay-dsp"
 version = "0.1.0"
-source = "git+https://github.com/mxm-audio/mxm-bucket-delay?branch=main#fea1886bee9283f87e735f4f23bfa5fd85aa9c44"
+source = "git+https://github.com/mxm-audio/mxm-bucket-delay?branch=main#50128384441fd1ad070f677603ddfb0e9aa896ab"
 dependencies = [
  "mxm-dsp",
  "mxm-rng",

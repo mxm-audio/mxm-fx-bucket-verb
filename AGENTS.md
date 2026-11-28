@@ -110,9 +110,10 @@ diffuse each line's input and its loop.
 
 It is one of the MXM products, each in its own repository under
 [github.com/mxm-audio](https://github.com/mxm-audio), built on the MIT-licensed
-[mxm-kit](https://github.com/mxm-audio/mxm-kit). **Private until it is ready**, after version 1.0
-(the owner, 2026-11-25). The plan is ops' `plans/plan-mxm-fx-bucket-verb.md`, which is private;
-this repository holds the brief and the product.
+[mxm-kit](https://github.com/mxm-audio/mxm-kit). **Public since 2026-11-28** (the owner: "push it
+and make it a public part of the collection"), in development, after version 1.0 and not out to the
+beta testers. The plan is ops' `plans/plan-mxm-fx-bucket-verb.md`, which is private; this repository
+holds the brief and the product.
 
 Reference-quality open source: clarity beats cleverness, and every nontrivial algorithm names the
 technique or paper it comes from.
@@ -127,7 +128,7 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
   (design system §14): its parameters, ids, ranges, Init, presets and control map. Implement it, do not
   re-decide it; approved by the owner (2026-11-25).
 
-- **Where it stands** (2026-11-27): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
+- **Where it stands** (2026-11-28, public): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
   its verification in `tests/verification.rs`), P4 built (the CLAP and VST3 shell, its host tests
   through MXM Player), P5 built (the editor: four cards and the room display), P6 the bank's tests
   and renders, P7 built (the brief's §12, approved: two LFOs on

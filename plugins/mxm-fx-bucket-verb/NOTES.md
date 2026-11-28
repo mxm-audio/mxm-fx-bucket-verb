@@ -134,7 +134,8 @@ revisions look for bundles in the checkout's `target/` rather than the build fol
 `MXM_BUILD_ROOT`, so on Linux the host tests would skip; from the kit's `348416f` and the player's
 matching harness both use the build folder. The classic verb's analyser stays at the commit the DSP
 crate was measured on; the delay's device moved at P9 to its filters stepped by recurrence
-(`fea1886`), and the room was measured again on it. P7 moved the kit to `06d90bb`, the first `main` with
+(`fea1886`), and the room was measured again on it; `5012838`, locked since, bounds only the
+recurrence's anchor count (no sample changes). P7 moved the kit to `06d90bb`, the first `main` with
 `mxm-lfo`, and nothing else: re-resolving would have pointed `dlib` at the other `libloading` the
 lock already holds, so that one edge was kept as it was.
 
