@@ -148,6 +148,13 @@ owner, 2026-11-25; for the beta testers too, 2026-12-01: "keep the standard ones
   `the_panel_fits_the_editor`); **`editor::MINIMUM` is the widest card**
   (`the_minimum_window_holds_the_widest_card`, the brief's size floor); the pages hold at 1× and 2×
   (`the_pages_hold_at_one_and_two_times`).
+- **Room widens only on a split page** (the owner, 2026-12-01: "fix the bucket verb room panel on the
+  mac"): its routes are a grid, one stack a line at its floor. Where the window cannot hold the four
+  cards side by side (`sections::side_by_side`), Room may take the width its page leaves, up to two
+  stacks a line, so a laptop's page holds it without scrolling; elsewhere every card stays as wide as
+  its controls, and the opening size is unchanged (`room_widens_only_where_the_cards_are_split`;
+  `the_pages_hold_at_one_and_two_times` at a MacBook's 1440 × 780 and three laptop sizes). Only Room
+  has the grid ([NOTES.md](NOTES.md#room-on-a-laptops-screen)).
 - **The room display's geometry is the DSP's**: `delays_in_force` at `Telemetry::sample_rate`, and
   `matrix`, so display and sound cannot disagree. Its paths' brightness is the ring, on a decibel
   scale, and **each mark's brightness and height its tap's level in force**, the fader while the

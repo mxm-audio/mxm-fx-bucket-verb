@@ -164,6 +164,25 @@ cards are taller and wider: the budget hugged went from 1279 × 451 at P5 to 147
 still one bar-less page of four cards in a row. With every route revealed the cards outgrow it and
 the page scrolls, as an indivisible overflow does; the pictures include a tall window for that state.
 
+## Room on a laptop's screen
+
+The platform check opened the editor on a MacBook at 1440 × 900 points (2026-12-01): the window
+1440 × 780 under macOS's menu bar and title bar, against the opening size's 1471 × 813. Four cards
+side by side need 1471, so they split onto two pages, Effects and Movement; the page bar took 36
+points, and Room, 735 tall at its floor, met a page 668 tall, its last route lines cut.
+
+Making Room shorter everywhere could not fix it: the opening size hugs the tallest card, so a card
+in the row is always as tall as the opening row allows, and a split page has that height less its
+bar. Only a card shorter on a split page than in the row fits there. Room's six `‹ modulate ›` lines,
+one under another, are what make it the tallest (264 of its 735 points; Movement is 610), and a
+split page leaves width beside it, 357 points on the MacBook's. So on a split page Room may grow
+to two stacks a line, 494 wide and 603 tall; where the cards stand side by side nothing changes, so
+neither does the size the editor opens at, nor any picture at it.
+
+Only Room's routes are a grid. A grid's column counts the gap after it, so a grid one column wide is
+eight points wider than its stacks: on Chip, whose stacks are its widest row, that widened the card
+and split the opening row.
+
 ## The room display's axis
 
 The axis runs from nought to the longest delay the controls reach (`MAX_SIZE_S / MIN_RATIO`), warped

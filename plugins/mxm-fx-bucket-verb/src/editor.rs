@@ -173,17 +173,29 @@ fn tokens_for(ui: &Ui) -> Tokens {
     }
 }
 
-/// The paging items as the editor computes them, from a context set up as an editor's is, three
-/// passes in so the weighted font cuts are bound, for tests, which have no editor `Ui` to hand.
+/// The paging items as the editor computes them where the four cards stand side by side, from a
+/// context set up as an editor's is, three passes in so the weighted font cuts are bound, for tests,
+/// which have no editor `Ui` to hand.
 #[cfg(test)]
 pub(crate) fn test_items(params: &MxmFxBucketVerbParams) -> Vec<mxm_ui::paging::Item<'static>> {
+    items_for(params, false)
+}
+
+/// The same where the window splits them, Room free to widen.
+#[cfg(test)]
+pub(crate) fn split_items(params: &MxmFxBucketVerbParams) -> Vec<mxm_ui::paging::Item<'static>> {
+    items_for(params, true)
+}
+
+#[cfg(test)]
+fn items_for(params: &MxmFxBucketVerbParams, split: bool) -> Vec<mxm_ui::paging::Item<'static>> {
     let ctx = egui::Context::default();
     mxm_ui::typography::apply(&ctx);
     mxm_ui::theme::apply(&ctx);
     let mut items = Vec::new();
     for _ in 0..3 {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            items = sections::page_items(ui, params);
+            items = sections::page_items(ui, params, split);
         });
         output.textures_delta.clear();
     }
@@ -364,17 +376,58 @@ mod tests {
 
     /// **The pages hold at every scale**: at the opening size and the minimum, at 1× and 2×, in
     /// both themes, every card is reachable, in category order, at or above its floor, never
-    /// clipped, and rows end level (`paging_checks::verify`).
+    /// clipped, and rows end level (`paging_checks::verify`). **And in a laptop's window, no page
+    /// scrolls** (the check's own rule, at least 700 × 760 at 1×), where the cards split onto pages
+    /// and Room widens: a MacBook's, 1440 × 780 as the platform check measured it under macOS's
+    /// menu bar and title bar (2026-12-01), a 1920 × 1080 laptop's at 125 % under Windows' taskbar,
+    /// a 1280-point one, and the narrowest the rule covers. The items are a split window's, so Room's
+    /// ceiling is the width it may widen to.
     #[test]
     fn the_pages_hold_at_one_and_two_times() {
         let mut rig = Rig::new();
         let host = NoHost;
         let setter = ParamSetter::new(&host);
-        let items = test_items(&rig.params);
+        let items = split_items(&rig.params);
         paging_checks::verify(
             &items,
-            &[reference(), egui::vec2(MINIMUM.0 as f32, MINIMUM.1 as f32)],
+            &[
+                reference(),
+                egui::vec2(MINIMUM.0 as f32, MINIMUM.1 as f32),
+                egui::vec2(1440.0, 780.0),
+                egui::vec2(1536.0, 786.0),
+                egui::vec2(1280.0, 760.0),
+                egui::vec2(700.0, 760.0),
+            ],
             |ui| rig.draw(ui, &setter),
+        );
+    }
+
+    /// **Room widens only where the cards are split**: at the opening size it is its floor, and in
+    /// a MacBook's window, its cards on pages, it takes the width its page leaves, two route stacks
+    /// a line, and the page holds it without scrolling.
+    #[test]
+    fn room_widens_only_where_the_cards_are_split() {
+        let floor = test_items(&MxmFxBucketVerbParams::default())[0].card.floor;
+        let (ctx, _) = lay_out(
+            REFERENCE.0 as f32,
+            REFERENCE.1 as f32,
+            crate::params::DEFAULT_MIX,
+        );
+        let room = paging_checks::all_rects(&ctx, 1)[0];
+        assert!(
+            (room.width() - floor).abs() < 0.75,
+            "Room is {:.1} wide at the opening size; its floor is {floor:.1}",
+            room.width()
+        );
+        let (ctx, _) = lay_out(1440.0, 780.0, crate::params::DEFAULT_MIX);
+        let report = mxm_ui::paging::editor::report(&ctx).expect("the panel pages");
+        assert!(report.plan.pages.len() > 1, "{report:?}");
+        assert!(!report.scrolling, "Room's page scrolls: {report:?}");
+        let room = paging_checks::all_rects(&ctx, 1)[0];
+        assert!(
+            room.width() > floor + 100.0,
+            "Room stayed {:.1} wide on a split page: {report:?}",
+            room.width()
         );
     }
 
@@ -535,7 +588,8 @@ mod tests {
     }
 
     /// **Every route revealed paints a row per source under each target**, each named by its
-    /// source alone.
+    /// source alone. In a window that holds the four cards side by side even so: Room, every route
+    /// revealed, is 1467 points tall, and a shorter window splits the cards onto pages.
     #[test]
     fn every_route_paints_its_row_under_its_target() {
         let ctx = context();
@@ -545,7 +599,7 @@ mod tests {
         let setter = ParamSetter::new(&host);
         let mut words = Vec::new();
         for pass in 0..3 {
-            let mut output = ctx.run_ui(input(1600.0, 1400.0), |ui| rig.draw(ui, &setter));
+            let mut output = ctx.run_ui(input(1600.0, 1600.0), |ui| rig.draw(ui, &setter));
             if pass == 2 {
                 for clipped in &output.shapes {
                     collect(&clipped.shape, &mut words);
@@ -848,13 +902,22 @@ mod tests {
         for state in STATES {
             let params = MxmFxBucketVerbParams::default();
             let (ring, tempo, sample_rate) = enter(&params, state);
-            let floors: Vec<f32> = test_items(&params)
+            // Each card at its floor, and Room again as wide as a split page lets it grow, its
+            // routes two a line.
+            let mut floors: Vec<(usize, f32)> = test_items(&params)
                 .iter()
-                .map(|item| item.card.floor)
+                .enumerate()
+                .map(|(index, item)| (index, item.card.floor))
                 .collect();
+            floors.extend(
+                split_items(&params)[0]
+                    .card
+                    .ceiling
+                    .map(|ceiling| (0, ceiling)),
+            );
             let host = NoHost;
             let setter = ParamSetter::new(&host);
-            for (index, floor) in floors.into_iter().enumerate() {
+            for (index, floor) in floors {
                 let mut text_entry = HashMap::new();
                 let mut live = sections::Live {
                     params: &params,
@@ -882,7 +945,8 @@ mod tests {
     /// Every page at the opening size, light and dark, for review:
     /// `$CARGO_TARGET_DIR/layout-tree/mxm-fx-bucket-verb/<tag>/`, where `MXM_PICTURES` names the tag,
     /// Init and, beside it, Off, the two corridors under Plus, every route revealed with the taps
-    /// moving (and again in a window tall enough for every row), and every rate synced.
+    /// moving (and again in a window tall enough for every row), and every rate synced; then Init
+    /// and every route revealed in a MacBook's window, the cards split.
     ///
     /// `MXM_PICTURES=p5 cargo test -p mxm-fx-bucket-verb --lib tree_pictures -- --ignored`
     #[test]
@@ -907,6 +971,13 @@ mod tests {
                 reference(),
             ),
             ("moving-tall", "every route revealed, the taps moving", tall),
+            // A MacBook's window: the cards on two pages, Room widened on the first.
+            ("macbook", "init", egui::vec2(1440.0, 780.0)),
+            (
+                "macbook-moving",
+                "every route revealed, the taps moving",
+                egui::vec2(1440.0, 780.0),
+            ),
             ("synced", "synced to a host tempo", reference()),
         ] {
             let mut rig = Rig::new();

@@ -19,6 +19,13 @@
 //! §12; mxm-mono-01's shape). A stack states its own size (`stack_size`), its floor every route
 //! revealed, so adding one never widens a card.
 //!
+//! **Room's routes are a grid, one stack a line at its floor.** Room alone may grow, and only on a
+//! split page: where the window cannot hold the four cards side by side, Room takes the width its
+//! page leaves, up to two stacks a line, so its six do not push it past a laptop's height (a
+//! MacBook's 1440 × 900 points, 2026-12-01; [`page_items`]). The other cards never grow, so theirs
+//! stay a stack: a grid's column counts the gap after it, which would widen Chip, whose stacks are
+//! its widest row.
+//!
 //! # The paging renderer gives every card a top-down body
 //!
 //! As mxm-bucket-delay's editor learned: a card's body is a `mxm_ui::tree`, described once in
@@ -30,7 +37,7 @@ use egui::{Rect, Ui};
 use mxm_fx_bucket_verb_dsp::TAPS;
 use mxm_fx_bucket_verb_dsp::routing::{TARGET_NAMES, target};
 use mxm_ui::control::{Size, Wave};
-use mxm_ui::space::SPACE_3;
+use mxm_ui::space::{HAIRLINE, SPACE_3, SPACE_5};
 use mxm_ui::theme::Tokens;
 use mxm_ui::tree::{self, Font, Height, Kind, Node, Share};
 use nice_plug::prelude::ParamSetter;
@@ -436,6 +443,35 @@ fn routes_leaf(ui: &Ui, params: &MxmFxBucketVerbParams, target: usize) -> Node<L
     )
 }
 
+/// A card's routes, its targets' stacks in its knobs' order. Room's are a grid: one a line at its
+/// floor, as many a line as its width holds, a divisor of their count; every other card's a stack.
+fn routes(ui: &Ui, params: &MxmFxBucketVerbParams, index: usize) -> Vec<Node<Leaf>> {
+    let children: Vec<_> = CARD_TARGETS[index]
+        .iter()
+        .map(|&target| routes_leaf(ui, params, target))
+        .collect();
+    if index != 0 {
+        return children;
+    }
+    vec![Node::Grid {
+        gap: tree::GAP,
+        // A line under a line as a stack under a stack: one a line is the card as it always was.
+        row_gap: tree::GAP,
+        column: route_column(ui, &children),
+        even: true,
+        children,
+    }]
+}
+
+/// The grid's column, its gap included: the widest stack's floor and the gap after it.
+fn route_column(ui: &Ui, stacks: &[Node<Leaf>]) -> f32 {
+    stacks
+        .iter()
+        .map(|stack| stack.min_width(ui))
+        .fold(0.0, f32::max)
+        + tree::GAP
+}
+
 /// The targets each card ends with, in its knobs' order (the brief, §12).
 pub const CARD_TARGETS: [&[usize]; 4] = [
     &[
@@ -458,11 +494,7 @@ pub const CARD_TARGETS: [&[usize]; 4] = [
 pub fn card(ui: &Ui, index: usize, params: &MxmFxBucketVerbParams) -> Node<Leaf> {
     let mut body = controls(ui, index, params);
     if let Node::Stack { children, .. } = &mut body {
-        children.extend(
-            CARD_TARGETS[index]
-                .iter()
-                .map(|&target| routes_leaf(ui, params, target)),
-        );
+        children.extend(routes(ui, params, index));
     }
     body
 }
@@ -548,22 +580,63 @@ fn controls(ui: &Ui, index: usize, params: &MxmFxBucketVerbParams) -> Node<Leaf>
 /// The authored cards, each floor computed from its tree in `ui`'s fonts. Also what the keyboard
 /// cursor is given: `mxm_ui::navigation::paged` reads the plan's own order from the last frame's
 /// report and falls back to these before one exists.
-pub fn page_items(ui: &Ui, params: &MxmFxBucketVerbParams) -> Vec<mxm_ui::paging::Item<'static>> {
+///
+/// **Every card is as wide as its controls and no wider, but Room on a split page** (`split`, from
+/// [`side_by_side`]): there it may take the width its page leaves, up to two route stacks a line.
+/// Its six stacks, one a line, are what make it the tallest card, 735 points; two a line, 603.
+/// A split page has a navigation bar above it, so the card that sets the opening height cannot fit
+/// under the bar at that height: on a MacBook's 1440 × 900 points the editor opened 1440 × 780,
+/// its cards on two pages, and Room scrolled (the platform check, 2026-12-01). Where they stand
+/// side by side, as at the opening size, nothing changes, so neither does the size it opens at.
+pub fn page_items(
+    ui: &Ui,
+    params: &MxmFxBucketVerbParams,
+    split: bool,
+) -> Vec<mxm_ui::paging::Item<'static>> {
     use mxm_ui::paging::{Category, Item, Key};
     TITLES
         .iter()
         .enumerate()
         .map(|(index, title)| {
-            let floor = tree::card_floor(ui, title, &card(ui, index, params));
+            let body = card(ui, index, params);
+            let floor = tree::card_floor(ui, title, &body);
+            let ceiling = if split && index == 0 {
+                let stacks: Vec<_> = CARD_TARGETS[index]
+                    .iter()
+                    .map(|&target| routes_leaf(ui, params, target))
+                    .collect();
+                let least = body.min_width(ui);
+                floor - least + least.max(2.0 * route_column(ui, &stacks))
+            } else {
+                floor
+            };
             Item {
                 key: Key(index as u64),
-                // As wide as its controls and no wider.
-                card: mxm_ui::flow::Card::new(title, floor).capped(floor),
+                card: mxm_ui::flow::Card::new(title, floor).capped(ceiling),
                 category: Category::Effects,
                 kind: title,
             }
         })
         .collect()
+}
+
+/// Whether the window `ui` offers holds the four cards side by side at their floors, in its width
+/// and in its height, as the opening size does. When it does not, the renderer splits them onto
+/// pages, and Room may widen ([`page_items`]). Measured as the renderer measures a card: its tree in
+/// the card body's style, under the card's own title row.
+pub fn side_by_side(ui: &mut Ui, params: &MxmFxBucketVerbParams) -> bool {
+    let body = mxm_ui::shell::body_ui(ui);
+    let chrome = mxm_ui::shell::card_height(ui, "", 0.0);
+    let frame = 2.0 * (SPACE_5 + HAIRLINE);
+    let mut width = mxm_ui::flow::GAP * (TITLES.len() - 1) as f32;
+    let mut tallest = 0.0_f32;
+    for (index, item) in page_items(ui, params, false).iter().enumerate() {
+        let tree = card(&body, index, params);
+        width += item.card.floor;
+        let drawn = tree.drawn_width(&body, item.card.floor - frame);
+        tallest = tallest.max(chrome + tree.reserved_height(&body, drawn));
+    }
+    width <= ui.available_width() && tallest <= ui.available_height()
 }
 
 /// Everything a leaf draws with, and the telemetry read once before the frame
@@ -691,7 +764,8 @@ pub fn cards(
     setter: &ParamSetter<'_>,
     text_entry: &mut HashMap<&'static str, Option<String>>,
 ) -> f32 {
-    let items = page_items(ui, params);
+    let split = !side_by_side(ui, params);
+    let items = page_items(ui, params, split);
     let text_editing = text_entry.values().any(Option::is_some);
     let mut live = Live {
         params,
