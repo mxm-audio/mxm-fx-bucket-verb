@@ -130,7 +130,7 @@ written at activation (`Telemetry::sample_rate`), for the room display ([NOTES.m
 
 `control-map.json` names **only roles the standard already has**: Mix → `fx.reverb`, Size →
 `fx.verb_size`, Decay → `fx.verb_decay`. **No page of its own, and no new roles in mxm-kit** (the
-owner, 2026-11-25): the reverb is experimental and not out to the beta testers.
+owner, 2026-11-25; for the beta testers too, 2026-12-01: "keep the standard ones").
 
 ## The editor
 

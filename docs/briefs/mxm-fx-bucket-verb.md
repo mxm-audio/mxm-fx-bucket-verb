@@ -280,9 +280,9 @@ it, all of it.
 
 **Mix fills `fx.reverb`, Size `fx.verb_size` and Decay `fx.verb_decay`**, the roles the spring, the shimmer
 and the classic verb already use, where their meaning is the same. **No page of its own** (the owner,
-2026-11-25: "i agree"): the reverb is experimental and not out to the beta testers, and the public
-standard does not carry roles only it would fill. Every other control stays unmapped, reached through the panel and the host; a
-page of its own is a decision of its own if the reverb goes to the beta testers.
+2026-11-25: "i agree"; and for the beta testers, 2026-12-01: "keep the standard ones"): the public
+standard does not carry roles only it would fill. Every other control stays unmapped, reached
+through the panel and the host.
 
 ## Implementation notes that belong to the brief
 
