@@ -113,9 +113,10 @@ written at activation (`Telemetry::sample_rate`), for the room display ([NOTES.m
 - **The brief's fifty, diffuse first**, after Init (`the_factory_bank_is_init_and_the_briefs_fifty`):
   rooms, halls, chambers, plates, washes and the chips' own spaces, then six echoes and rings.
 - **Diffusion and Density where they fit, and still the chips' sound** (the owner, 2026-11-27: "We
-  still want to keep them bbd like"): the most on halls, plates and washes, the least on the chips'
-  own spaces, none on the echoes and rings but Echo hall's Density; enough to take the slap off the
-  onset, never Bias, Drive, Tone, Wobble, Chip or Filter changed for it.
+  still want to keep them bbd like"): enough to take the slap off the onset, none on the echoes and
+  rings but Echo hall's Density, never Bias, Drive, Tone, Wobble, Chip or Filter changed for it.
+  **The rooms and the chips' own spaces take the least Diffusion that brings the onset to 0.7** (the
+  owner, 2026-12-01: "raise diffusion"); Bright room, which never reaches it, all of it.
 - **Diffuse is measured**: `tools/echo_density.py` on `bucket_verb_preset_renders`' `ir.wav`, the
   first 50 ms and the tail, every reverb preset fused in its tail and none a slap in its onset
   ([NOTES.md](NOTES.md#diffuse-is-a-number-before-it-is-an-ear)).

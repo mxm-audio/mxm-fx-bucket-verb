@@ -134,8 +134,8 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
   and renders, P7 built (the brief's §12, approved: two LFOs on
   mxm-kit's standard LFO and the shared routing, the tap motion; the owner played it in newDAWn), P8's fifty presets,
   diffuse first, P9 built (the brief's §13, approved: Diffusion and Density, chip allpasses at the
-  input and in the loop; the owner played it: "It works"), P10 the fifty re-tuned with them, for the
-  owner's ear. Next, the owner's call: four lines, for density.
+  input and in the loop; the owner played it: "It works"), P10 the fifty re-tuned with them, the rooms and the
+  chips' own spaces then raised to the onset target (2026-12-01: "raise diffusion"). Next, the owner's call: four lines, for density.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The kit
   and MXM Player from their `main`, nice-plug, egui-baseview and nice-plug-egui from their MXM
   forks (`[patch.crates-io]`). The movement is the kit's: `mxm-lfo` the LFOs, `mxm-modulation` and

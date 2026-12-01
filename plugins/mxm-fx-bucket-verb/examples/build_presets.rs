@@ -149,14 +149,15 @@ fn patch(
 ///
 /// **Diffusion and Density where they fit, the bank still a bucket brigade's** (the owner,
 /// 2026-11-27: "Update the presets to use it where it fits. We still want to keep them bbd like"):
-/// enough Diffusion to take the slap off the onset, never so much that the taps' reflections and the
-/// chips' grain are gone; the halls, plates and washes the most, the chips' own spaces the least, and
-/// the echoes and rings none, Echo hall's Density aside, which blurs its repeats into a hall. Each
-/// is a chip allpass, so what they add is the chips' own filtering and hiss.
+/// enough Diffusion to take the slap off the onset, and the echoes and rings none, Echo hall's
+/// Density aside, which blurs its repeats into a hall. **The rooms and the chips' own spaces take the
+/// least Diffusion that brings the onset to 0.7** (the owner, 2026-12-01: "raise diffusion"), Bright
+/// room, which never reaches it, all of it. Each is a chip allpass, so what they add is the chips'
+/// own filtering and hiss.
 fn catalogue() -> Vec<Patch> {
     vec![
         // ---- Rooms: Couple 100 %, Sign Minus, the taps' early reflections and a light motion;
-        //      Diffusion to soften the slap, a little Density.
+        //      the least Diffusion that brings the onset to 0.7, a little Density.
         patch(
             "small-room",
             "Small room",
@@ -164,7 +165,7 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "22 ms"),
                 ("decay", "0.8 s"),
-                ("diffusion", "70 %"),
+                ("diffusion", "85 %"),
                 ("density", "30 %"),
                 ("tap_motion", "10 %"),
                 ("tap_rate", "1.5 Hz"),
@@ -180,7 +181,7 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "22 ms"),
                 ("decay", "1.0 s"),
-                ("diffusion", "70 %"),
+                ("diffusion", "85 %"),
                 ("density", "35 %"),
                 ("tone", "-15 %"),
                 ("tap_motion", "15 %"),
@@ -196,7 +197,7 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "18 ms"),
                 ("decay", "0.9 s"),
-                ("diffusion", "65 %"),
+                ("diffusion", "100 %"),
                 ("density", "30 %"),
                 ("tone", "+15 %"),
                 ("tap_motion", "12 %"),
@@ -211,7 +212,7 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "20 ms"),
                 ("decay", "0.6 s"),
-                ("diffusion", "65 %"),
+                ("diffusion", "80 %"),
                 ("density", "25 %"),
                 ("tap_motion", "8 %"),
                 ("mix", "20 %"),
@@ -224,7 +225,7 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "24 ms"),
                 ("decay", "1.1 s"),
-                ("diffusion", "70 %"),
+                ("diffusion", "95 %"),
                 ("density", "30 %"),
                 ("bias", "+20 %"),
                 ("drive", "+3.0 dB"),
@@ -241,7 +242,7 @@ fn catalogue() -> Vec<Patch> {
                 ("size", "25 ms"),
                 ("ratio", "1.27"),
                 ("decay", "1.4 s"),
-                ("diffusion", "75 %"),
+                ("diffusion", "90 %"),
                 ("density", "40 %"),
                 ("tap_motion", "15 %"),
                 ("tap_rate", "0.7 Hz"),
@@ -258,7 +259,7 @@ fn catalogue() -> Vec<Patch> {
                 ("size", "28 ms"),
                 ("ratio", "φ"),
                 ("decay", "1.8 s"),
-                ("diffusion", "75 %"),
+                ("diffusion", "90 %"),
                 ("density", "45 %"),
                 ("tap_motion", "18 %"),
                 ("tap_rate", "0.5 Hz"),
@@ -275,7 +276,7 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "45 ms"),
                 ("decay", "1.6 s"),
-                ("diffusion", "70 %"),
+                ("diffusion", "75 %"),
                 ("density", "40 %"),
                 ("tone", "-30 %"),
                 ("tap_motion", "12 %"),
@@ -290,7 +291,7 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "4096"),
                 ("size", "16 ms"),
                 ("decay", "1.2 s"),
-                ("diffusion", "50 %"),
+                ("diffusion", "95 %"),
                 ("density", "20 %"),
                 ("tone", "+20 %"),
                 ("tap_motion", "20 %"),
@@ -307,7 +308,7 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "30 ms"),
                 ("decay", "1.0 s"),
-                ("diffusion", "60 %"),
+                ("diffusion", "85 %"),
                 ("density", "30 %"),
                 ("bias", "+60 %"),
                 ("drive", "+9.0 dB"),
@@ -772,8 +773,8 @@ fn catalogue() -> Vec<Patch> {
                 ("b_level", "-3.0 dB"),
             ],
         ),
-        // ---- The chips' own spaces: slow clocks, the trimmer off its minimum, dark walls; Diffusion
-        //      lighter, so the grain stays in front.
+        // ---- The chips' own spaces: slow clocks, the trimmer off its minimum, dark walls; the least
+        //      Diffusion that brings the onset to 0.7.
         patch(
             "bucket-room",
             "Bucket room",
@@ -782,7 +783,7 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "60 ms"),
                 ("decay", "2.0 s"),
-                ("diffusion", "55 %"),
+                ("diffusion", "95 %"),
                 ("density", "30 %"),
                 ("bias", "+50 %"),
                 ("drive", "+6.0 dB"),
@@ -799,7 +800,7 @@ fn catalogue() -> Vec<Patch> {
                 ("filter", "Fixed"),
                 ("size", "70 ms"),
                 ("decay", "5.0 s"),
-                ("diffusion", "70 %"),
+                ("diffusion", "80 %"),
                 ("density", "50 %"),
                 ("tone", "-20 %"),
                 ("tap_motion", "20 %"),
@@ -817,7 +818,7 @@ fn catalogue() -> Vec<Patch> {
                 ("chip", "1024"),
                 ("size", "70 ms"),
                 ("decay", "3.0 s"),
-                ("diffusion", "60 %"),
+                ("diffusion", "100 %"),
                 ("density", "35 %"),
                 ("bias", "-60 %"),
                 ("drive", "+9.0 dB"),
@@ -832,7 +833,7 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "25 ms"),
                 ("decay", "2.5 s"),
-                ("diffusion", "60 %"),
+                ("diffusion", "95 %"),
                 ("density", "35 %"),
                 ("wobble", "50 %"),
                 ("rate", "1.2 Hz"),
@@ -849,7 +850,7 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "30 ms"),
                 ("decay", "4.0 s"),
-                ("diffusion", "70 %"),
+                ("diffusion", "100 %"),
                 ("density", "45 %"),
                 ("wobble", "70 %"),
                 ("rate", "0.35 Hz"),
@@ -883,7 +884,7 @@ fn catalogue() -> Vec<Patch> {
                 ("filter", "Fixed"),
                 ("size", "30 ms"),
                 ("decay", "1.2 s"),
-                ("diffusion", "35 %"),
+                ("diffusion", "65 %"),
                 ("tone", "+40 %"),
                 ("bias", "+40 %"),
                 ("mix", "30 %"),
@@ -896,7 +897,7 @@ fn catalogue() -> Vec<Patch> {
             &[
                 ("size", "24 ms"),
                 ("decay", "2.4 s"),
-                ("diffusion", "70 %"),
+                ("diffusion", "90 %"),
                 ("density", "45 %"),
                 ("tone", "-15 %"),
                 ("drive", "+4.0 dB"),

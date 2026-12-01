@@ -271,9 +271,10 @@ enough not to ring as a comb. **Most of the bank is rooms, halls, chambers, plat
 corridors and rings stay as a minority that shows what the controls do. Chosen by ear at P8, after the
 movement exists; none may clip at −2 dBFS, none inaudible. **Re-tuned at P10 with Diffusion and
 Density where they fit, still the chips' sound** (the owner, 2026-11-27: "Update the presets to use it
-where it fits. We still want to keep them bbd like"): the most on halls, plates and washes, the halls
-back on long Sizes; the least on the chips' own spaces; none on the echoes and rings but Echo hall's
-Density.
+where it fits. We still want to keep them bbd like"): the halls back on long Sizes, none on the echoes
+and rings but Echo hall's Density. **The rooms and the chips' own spaces take the least Diffusion that
+brings the onset to 0.7** (the owner, 2026-12-01: "raise diffusion"), Bright room, which never reaches
+it, all of it.
 
 ## Control map
 

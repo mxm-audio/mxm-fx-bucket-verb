@@ -118,6 +118,24 @@ chips' hiss in, the numbers moved by 0.02 at most, Slap room's tail by 0.08):
 - **The sheets**: below 45 Hz the held chord gained on Slow bloom (+22 dB) and Dark plate (+12 dB),
   still 47 dB or more under the chord's 100 Hz–8 kHz; the Drive and Bias spaces' sub-bass was P8's.
 
+**Then the rooms and the chips' own spaces were raised to the onset target** (the owner, 2026-12-01:
+"raise diffusion", asked whether to keep the bank or raise Diffusion there). Each took the least
+Diffusion whose noiseless impulse response reads 0.7 or more in its first 50 ms, swept in 5 % steps
+from 35 to 100 % with nothing else moved; the sweep read P10's own numbers at P10's settings.
+
+- **The rooms**: Small and Wood room 85 %, Studio 80, Drum 95, Live and Big 90, Dark 75, Tiled 95,
+  Gritty 85, all at 0.70–0.73; **Bright room reads 0.62 at 100 %**, the most it can, its 4096 chip
+  at 18 ms. **The chips' own spaces**: Bucket room 95, Lo-fi hall 80, Dusty chamber 100, Wobbly
+  room 95, Seasick hall 100, Radio room 65, Warm chamber 90, at 0.70–0.76; Grainy plate already
+  read 0.73. **23 of the 44 reach 0.7.** The tails stayed 1.00–1.04; the peaks rose 1.2 dB at most (Seasick hall's held chord), none over −6 dBFS.
+- **The halls, chambers, plates and washes were not asked about**: most would need 90–100 %, and
+  Hall, Large, Bright, Empty and Small hall, Cloud, Endless, Pad space and Frozen hall read
+  0.68–0.70 even at 100 %.
+- **Wobbly room's held chord gained 14 dB below 45 Hz**, to 40 dB under its 100 Hz–8 kHz: Wobble
+  (50 % at 1.2 Hz) moves the diffusers' clocks with the lines', and at 95 % Diffusion that
+  movement reaches the sub-bass. Either alone leaves it at 54–56 dB under (a probe, Wobble off at
+  95 % and on at 60 %). The rest moved 0–4 dB there.
+
 ## The host tests set Mix through a state
 
 MXM Player sends an effect no parameter events of its own (its sequencer's locks reach one only as
