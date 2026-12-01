@@ -112,7 +112,8 @@ It is one of the MXM products, each in its own repository under
 [github.com/mxm-audio](https://github.com/mxm-audio), built on the MIT-licensed
 [mxm-kit](https://github.com/mxm-audio/mxm-kit). **Public since 2026-11-28** (the owner: "push it
 and make it a public part of the collection"), after version 1.0, and **out to the beta testers since
-2026-12-01** (the owner: "yes"), version 0.1.0 through MXM Portal. The plan is ops'
+2026-12-01** (the owner: "yes") through MXM Portal: 0.1.0, then 0.1.1 the same day, Room whole on a
+laptop's screen. The plan is ops'
 `plans/plan-mxm-fx-bucket-verb.md`, which is private; this repository holds the brief and the product.
 
 Reference-quality open source: clarity beats cleverness, and every nontrivial algorithm names the
