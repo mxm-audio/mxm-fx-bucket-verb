@@ -111,9 +111,9 @@ diffuse each line's input and its loop.
 It is one of the MXM products, each in its own repository under
 [github.com/mxm-audio](https://github.com/mxm-audio), built on the MIT-licensed
 [mxm-kit](https://github.com/mxm-audio/mxm-kit). **Public since 2026-11-28** (the owner: "push it
-and make it a public part of the collection"), in development, after version 1.0 and not out to the
-beta testers. The plan is ops' `plans/plan-mxm-fx-bucket-verb.md`, which is private; this repository
-holds the brief and the product.
+and make it a public part of the collection"), after version 1.0, and **out to the beta testers since
+2026-12-01** (the owner: "yes"), version 0.1.0 through MXM Portal. The plan is ops'
+`plans/plan-mxm-fx-bucket-verb.md`, which is private; this repository holds the brief and the product.
 
 Reference-quality open source: clarity beats cleverness, and every nontrivial algorithm names the
 technique or paper it comes from.
@@ -128,14 +128,16 @@ Root owns `Cargo.toml`, `Cargo.lock`, `LICENSE`, `NOTICE.md`, `TRADEMARKS.md`, `
   (design system §14): its parameters, ids, ranges, Init, presets and control map. Implement it, do not
   re-decide it; approved by the owner (2026-11-25).
 
-- **Where it stands** (2026-11-28, public): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
+- **Where it stands** (2026-12-01, in the beta): P1 passed, P2's brief approved, P3 built (the DSP crate complete,
   its verification in `tests/verification.rs`), P4 built (the CLAP and VST3 shell, its host tests
   through MXM Player), P5 built (the editor: four cards and the room display), P6 the bank's tests
   and renders, P7 built (the brief's §12, approved: two LFOs on
   mxm-kit's standard LFO and the shared routing, the tap motion; the owner played it in newDAWn), P8's fifty presets,
   diffuse first, P9 built (the brief's §13, approved: Diffusion and Density, chip allpasses at the
   input and in the loop; the owner played it: "It works"), P10 the fifty re-tuned with them, the rooms and the
-  chips' own spaces then raised to the onset target (2026-12-01: "raise diffusion"). Next, the owner's call: four lines, for density.
+  chips' own spaces then raised to the onset target (2026-12-01: "raise diffusion"); 0.1.0 out to
+  the beta testers from `1bcf488` (MXM Portal's index 27), the platform check passing on Linux,
+  Windows and macOS. Next, the owner's call: four lines, for density.
 - **Dependencies follow each repository's `main`, and `Cargo.lock` pins the exact commit.** The kit
   and MXM Player from their `main`, nice-plug, egui-baseview and nice-plug-egui from their MXM
   forks (`[patch.crates-io]`). The movement is the kit's: `mxm-lfo` the LFOs, `mxm-modulation` and
