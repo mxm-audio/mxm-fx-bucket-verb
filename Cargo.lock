@@ -2437,7 +2437,7 @@ dependencies = [
 
 [[package]]
 name = "mxm-fx-bucket-verb"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -2457,7 +2457,7 @@ dependencies = [
 
 [[package]]
 name = "mxm-fx-bucket-verb-dsp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "mxm-bucket-delay-dsp",
  "mxm-classic-verb-fit",
@@ -2469,7 +2469,7 @@ dependencies = [
 
 [[package]]
 name = "mxm-fx-bucket-verb-host-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "mxm-player",
